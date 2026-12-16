@@ -25,7 +25,7 @@ Knowing the answer from a previous run doesn't help.
 
 - **Start**: the single 05:00 clock starts only on **Start** and runs across all three levels.
 - **Keyboard**: Arrows / WASD to move · Space to jump · E to use · H for a hint · N for notes · Esc to close a window.
-- **Touch**: an on-screen D-pad plus **E** and **⇧** buttons (shown automatically on touch devices and small screens).
+- **Touch**: a floating joystick (touch anywhere on the left side and drag, 8 directions) plus **E** and **⇧** buttons. On a sideways phone they float see-through over the game so the game can use the whole screen.
 - **💡 Hints**: one per level, optional, and never give the answer.
 - **📝 Notes**: every clue found, plus both fragments. The fragments are always shown in the HUD too.
 - **Time costs**: an ad hit is −5s, a fall into the 404 pit is −3s, a wrong answer is −5s (−10s at the final exit). Progress is never lost.
@@ -116,7 +116,7 @@ The full end-to-end test still passes.
 **Change:** we replaced the instructions with icons and short labels, and added neon glow, particles, screen shake, a player trail and synth sound effects. Puzzles were turned into tap-friendly widgets: cookie slots, letter wheels and URL sockets. Everything is now generated per run (maze, words, cipher shift, positions and layouts), and wrong answers cost time so guessing doesn't pay.
 **Re-test:** an automated Playwright run generated 200 random runs and checked that all of them were solvable (every clue reachable, nothing overlapping). It then played a full game: wrong answers rejected with a time cost, each level solved, win, restart giving a different exit word, a late answer blocked, and a natural timeout. No JS errors.
 
-### Change 1: mobile layout (updated: landscape phones now get a side-by-side layout with the D-pad left and buttons right; portrait shows a "turn sideways" tip)
+### Change 1: mobile layout (updated: the D-pad became a floating see-through joystick: touch anywhere on the left and drag, 8 directions. On landscape phones the game fills the screen and the joystick and E / jump buttons float over it; portrait shows a "turn sideways" tip)
 
 **Problem found in testing:** on phones (iPhone 13 / Pixel 7 viewports in Playwright), the level tabs overlapped each other and the toast messages covered the touch D-pad, so the player couldn't move while a message was showing.
 

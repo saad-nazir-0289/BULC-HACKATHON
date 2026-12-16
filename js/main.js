@@ -120,6 +120,47 @@ const KEYMAP = {
   ' ': 'jump', e: 'action', E: 'action', Enter: 'action',
 };
 
+/* ---------- Touch joystick: floating, 8 directions, drives the same Input state ---------- */
+function initJoystick() {
+  const zone = $('#joy');
+  if (!zone) return;
+  const base = zone.querySelector('.joy-base'), knob = zone.querySelector('.joy-knob');
+  const SECT = { 0: ['right'], 1: ['right', 'down'], 2: ['down'], 3: ['down', 'left'], 4: ['left'], '-4': ['left'], '-3': ['left', 'up'], '-2': ['up'], '-1': ['up', 'right'] };
+  const mine = { left: false, right: false, up: false, down: false };
+  let id = null, cx = 0, cy = 0;
+  const radius = () => base.offsetWidth / 2;
+  function apply(dx, dy) {
+    const r = radius(), len = Math.hypot(dx, dy), k = len > r ? r / len : 1;
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    const want = { left: false, right: false, up: false, down: false };
+    if (len > r * 0.3) for (const d of SECT[Math.round(Math.atan2(dy, dx) / (Math.PI / 4))]) want[d] = true;
+    for (const d in want) {
+      if (want[d] && !mine[d]) { mine[d] = true; Input.press(d); }
+      else if (!want[d] && mine[d]) { mine[d] = false; Input.release(d); }
+    }
+  }
+  function end(e) {
+    if (e.pointerId !== id) return;
+    id = null; apply(0, 0);
+    zone.classList.remove('on'); base.style.left = base.style.top = '';
+  }
+  zone.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (id !== null || Game.state !== 'playing' || Game.panelOpen) return;
+    id = e.pointerId; zone.setPointerCapture(id);
+    const z = zone.getBoundingClientRect(), r = radius();
+    // the stick appears under the thumb (kept inside the zone)
+    cx = Math.max(z.left + r, Math.min(z.right - r, e.clientX));
+    cy = Math.max(z.top + r, Math.min(z.bottom - r, e.clientY));
+    base.style.left = `${cx - z.left - r}px`; base.style.top = `${cy - z.top - r}px`;
+    zone.classList.add('on');
+    apply(e.clientX - cx, e.clientY - cy);
+  });
+  zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) { e.preventDefault(); apply(e.clientX - cx, e.clientY - cy); } });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => zone.addEventListener(ev, end));
+  zone.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
 /* ---------- Game state ---------- */
 const Game = {
   state: 'intro', endTime: 0, frozenMs: TOTAL_MS, level: 1, unlocked: 1,
@@ -639,6 +680,7 @@ function boot() {
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, up));
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+  initJoystick();
 
   Game.resetRun();
 
