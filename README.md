@@ -132,5 +132,5 @@ The full end-to-end test still passes.
 
 | Member | Registration ID |
 |---|---|
-| _Member 1_ | _ID_ |
-| _Member 2 (optional)_ | _ID_ |
+| Muhammad Saad Nazir | _ID_ |
+| Muhammad Harris | _ID_ |
