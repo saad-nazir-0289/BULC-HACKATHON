@@ -17,7 +17,7 @@
   --good: #2f9e5a;
   --bad: #d9483b;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --pixel: "Pixelify Sans", "Trebuchet MS", system-ui, sans-serif;
+  --pixel: "Nunito", "Segoe UI", system-ui, sans-serif;
   --body: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
   font-family: var(--body);
   font-weight: 700;
@@ -70,7 +70,7 @@ kbd { display: inline-block; padding: 1px 6px; border: 2px solid var(--wood-dark
   background: var(--paper); border: 3px solid var(--wood-dark); border-radius: 12px; box-shadow: 0 4px 0 var(--wood-dark);
 }
 .hud-item.level { font-weight: 700; font-size: 1.15rem; padding: 4px 12px; }
-.timer { font-family: var(--pixel); font-size: 1.8rem; font-weight: 700; color: var(--ink); padding: 0 16px; letter-spacing: .06em; background: linear-gradient(#fff3dc, #f5d9a8); }
+.timer { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 1.7rem; font-weight: 800; color: var(--ink); padding: 0 16px; letter-spacing: .06em; background: linear-gradient(#fff3dc, #f5d9a8); }
 .timer.low { color: var(--orange-dark); }
 .timer.critical { color: #fff; background: var(--red); animation: pulse .8s infinite; }
 .timer.hit { animation: hit .5s; }
@@ -312,8 +312,8 @@ canvas#game:focus-visible { outline: 3px solid var(--orange); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* Readability: the pixel font is for big display text only; everything else uses a clean rounded font. */
-.card h1, .timer, .big-frag, .end h2, .end-title, .wletter, .cookie-chip b, .rule-big { font-family: var(--pixel); }
+/* Readability: one clean rounded font everywhere (extra bold for display text); the timer uses fixed-width digits. */
+.card h1, .big-frag, .end h2, .end-title, .wletter, .cookie-chip b, .rule-big { font-family: var(--body); font-weight: 900; }
 .objective, .toast, .hint-text, .help, .tagline, .fine, .feedback, .step b, .tab { font-weight: 800; letter-spacing: .01em; }
 .objective { font-size: 1.12rem; }
 

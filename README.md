@@ -87,8 +87,7 @@ js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake e
 
 All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and all story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
 
-- Font: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) by Stefie Justprince, SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
-- Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts.
+- Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
 - Emoji are rendered by the player's system font.
 
 ## Process evidence: changes we made and tested
@@ -100,7 +99,7 @@ All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canv
 
 ### Change 4: readable fonts + a more logical final level
 **Problem:** testers said the pixel font was hard to read at small sizes, and Level 3 (find a note, click two chips) didn't feel technical or logical enough.
-**Change:** the pixel font is now used only for big display text (title, timer, fragment letters). Everything else uses Nunito (rounded, high-legibility), and code bits use JetBrains Mono. Level 3 became a **server-room firewall**: a random logic-gate circuit (AND / OR / XOR / NAND / NOR / NOT) with exactly one winning input pattern blocks the address bar, and the fragment order now comes from packet sequence numbers in a hidden `access.log`.
+**Change:** the pixel font was dropped completely (its digits were misread, e.g. 2 looked like S). The timer uses JetBrains Mono with fixed-width digits. Everything else uses Nunito (rounded, high-legibility), and code bits use JetBrains Mono. Level 3 became a **server-room firewall**: a random logic-gate circuit (AND / OR / XOR / NAND / NOR / NOT) with exactly one winning input pattern blocks the address bar, and the fragment order now comes from packet sequence numbers in a hidden `access.log`.
 **Re-test:** an automated check generates 200 random runs and confirms every circuit has exactly one solution. The end-to-end test solves the firewall (and confirms a wrong pattern costs 5 s and the address bar stays walled off until then). Screenshots were checked on desktop, iPhone portrait and iPhone landscape.
 
 ### Change 3: fixed lag + sakura pixel-art redesign

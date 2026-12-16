@@ -443,7 +443,6 @@ const UI = {
  * Performance rules: no shadowBlur per frame; static scenery is drawn once into cached
  * offscreen layers; glows are pre-rendered sprites. */
 const FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
-const PIXEL = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 const PAL = {
   ink: '#4a2c1f', wood: '#8a5a3c', woodDark: '#5b3426', woodLight: '#b9825a',
@@ -500,7 +499,7 @@ const Draw = {
     let spr = this._txt.get(key);
     if (!spr) {
       const size = opts.size || 14;
-      const font = `${opts.weight || (opts.mono ? 800 : 800)} ${size}px ${opts.mono ? MONO : opts.pixel ? PIXEL : FONT}`;
+      const font = `${opts.weight || (opts.mono ? 800 : 800)} ${size}px ${opts.mono ? MONO : FONT}`;
       const m = document.createElement('canvas').getContext('2d');
       m.font = font;
       const tw = Math.ceil(m.measureText(text).width);
@@ -749,9 +748,9 @@ function spawnPetals() {
 }
 
 window.addEventListener('load', () => {
-  // wait for the pixel font so cached layers use it (resolves immediately if it can't load)
+  // wait for the fonts so cached canvas text uses them (resolves immediately if it can't load)
   const ready = document.fonts && document.fonts.load
-    ? Promise.all(['800 16px Nunito', '900 16px Nunito', '700 16px "Pixelify Sans"', '800 16px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)))
+    ? Promise.all(['800 16px Nunito', '900 16px Nunito', '800 16px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)))
     : Promise.resolve();
   Promise.race([ready, new Promise((r) => setTimeout(r, 1500))]).then(boot);
 });
