@@ -4,32 +4,39 @@ BULCATHON 2026 · Vibe Coding / Web Development
 
 > **The last tab will not close.** You are **Pointer**, the last cursor trapped in a browser where every exit leads back to the same page. You have **5 minutes** to recover two fragments from two broken tabs and use **both** in the address bar to escape.
 
-A 2D, character-driven web escape room with three linked levels. Each level is a different mini-game built from familiar web elements.
+A 2D, character-driven web escape room with three linked levels. Each level is a different mini-game built from familiar web elements, with minimal text: icons, neon visuals, particles and sound.
+
+**🔀 Every run is different.** Each Start randomly picks:
+- the exit word (LOGOUT, SIGNOFF, SHUTDOWN, BAILOUT, ESCAPE, LOGOFF; never the same twice in a row)
+- which level holds which half of the word
+- a freshly generated maze, with new cookie positions, symbols, visit times and decoys
+- a new cipher shift (1–5), new broken-image positions, and possibly a mirrored website layout
+- a new room layout, a new hiding place for the note, and new positions for the fake exits
+
+Knowing the answer from a previous run doesn't help.
 
 | Level | World | Mechanic | Web elements used as puzzle objects |
 |---|---|---|---|
-| 1 · Cache Maze | Top-down maze chase | **Arrange**: put collected cookies in history order | Cache, cookies, browsing history, pop-up ads, session restore |
-| 2 · Broken Website | Side-scrolling platformer | **Decode**: a shift cipher | Broken images & alt text, `robots.txt`, DevTools console, 404 pit, scrollbar lift |
-| 3 · Address Bar | Top-down room | **Combine**: both fragments form the exit address | Address bar, fake ✕ Close / ← Back exits, cookie banner, downloads |
-
-Level 1 gives **Fragment 1**, Level 2 gives **Fragment 2**, and Level 3 needs **both**.
+| 🍪 Cache Maze | Top-down maze chase | **Arrange**: put cookies in visit order | Cache, cookies, browsing history, pop-up ads, session restore |
+| 🤖 Broken Website | Platformer | **Decode**: turn letter wheels back by the cipher shift | Broken images, `robots.txt`, DevTools console, 404 pit, scrollbar lift |
+| 🌐 Address Bar | Top-down room | **Combine**: both fragments in the right order | Address bar, fake ✕ / ← / 🏠 exits, cookie banner, downloads, trash |
 
 ## Playing
 
-- **Start**: the start screen explains the goal and controls. The single 05:00 clock starts only when you press **Start** and keeps running across all three levels.
-- **Keyboard**: Arrows / WASD to move · Space to jump · E (or Enter) to interact · H for a hint · N for notes · Esc to close a window.
-- **Touch**: on-screen D-pad, **E** (use) and **⇧** (jump) buttons. These appear automatically on touch devices and narrow screens.
-- **Hints**: one optional hint per level (💡 button / H). Hints guide you without giving the answer.
-- **Notes**: every clue you find and both fragments are saved in 📝 Notes and in the HUD.
-- **Penalties**: a pop-up ad touch costs 5 s; falling into the 404 pit costs 3 s.
-- **Endings**: escape in time and the clock stops, followed by an ending that reflects how you played (hints, mistakes, fake exits, ads). At 00:00 a timeout screen appears and all puzzle actions are disabled. **Restart** resets everything.
+- **Start**: the single 05:00 clock starts only on **Start** and runs across all three levels.
+- **Keyboard**: Arrows / WASD to move · Space to jump · E to use · H for a hint · N for notes · Esc to close a window.
+- **Touch**: an on-screen D-pad plus **E** and **⇧** buttons (shown automatically on touch devices and small screens).
+- **💡 Hints**: one per level, optional, and never give the answer.
+- **📝 Notes**: every clue found, plus both fragments. The fragments are always shown in the HUD too.
+- **Time costs**: an ad hit is −5s, a fall into the 404 pit is −3s, a wrong answer is −5s (−10s at the final exit). Progress is never lost.
+- **Endings**: escape and the clock stops. The rank and line reflect your run (hints, mistakes, hits, fake exits). At 00:00 a timeout screen appears and every action is disabled. **Restart** resets everything and generates a new puzzle.
+- 🔊 / 🔇 toggles the sound.
 
 ### Game rules (implementation notes)
-
-- Levels 2 and 3 are locked (🔒 tab) until the previous level is solved.
-- Wrong answers are rejected with specific feedback. Fragments and collected items are never lost on a wrong answer.
-- Every puzzle submission checks `Game.live()`, which compares against the real clock. An answer submitted after time runs out can never trigger a win, even if the screen hasn't updated yet.
-- The fake browser chrome (← ⟳ ✕) and the in-room ✕ / ← exits are part of the story: they always loop you back.
+- Levels 2 and 3 are locked (🔒) until the previous level is solved.
+- Every answer goes through `Game.live()`, which checks the real clock, so an answer submitted after 00:00 can never win.
+- `?time=20` starts the clock at 20 seconds (for demoing the timeout).
+- `?judge` shows the current run's answers in a corner, for judges marking a randomised run.
 
 ## Setup / running locally
 
@@ -57,17 +64,17 @@ You can also just open `index.html` directly in a browser.
 ```
 index.html        page layout: fake browser chrome, HUD, canvas, overlays
 css/style.css     styling, responsive/mobile layout, reduced-motion support
-js/main.js        timer, game state, level locks, UI, input (keyboard + touch), render loop, endings
-js/level1.js      Cache Maze (maze chase + arrange puzzle)
+js/main.js        run generator, timer, state, level locks, UI, input, effects, sound, endings
+js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
 js/level3.js      Address Bar (room + combine puzzle, fake exits)
 ```
 
 ## Accessibility
 
-- Colour is never the only cue: locks use 🔒 + "locked", solved levels ✓ + "solved", and feedback uses ✖/✔ icons plus text.
-- Puzzles are HTML forms and buttons (not canvas-only), so they're fully keyboard- and screen-reader-operable. Status messages use `aria-live`.
-- An always-visible **NEXT:** line tells the player what to do next.
+- Colour is never the only cue: every cookie has a symbol (▲ ● ■ ◆ ★ ✚) as well as a colour, locked tabs show 🔒, solved tabs ✅, and errors show ✖ with text.
+- Puzzles are HTML buttons (not canvas-only), so they work with keyboard, touch and screen readers. Status messages use `aria-live`.
+- An always-visible goal line (e.g. `🍪 2/5 · 📜 find it · then ⟲`) shows the next action.
 - Respects `prefers-reduced-motion`.
 
 ## Tools used
@@ -78,9 +85,16 @@ js/level3.js      Address Bar (room + combine puzzle, fake exits)
 
 ## Credits
 
-All art is drawn in code on the HTML canvas, and all story and puzzles are original. No external images, fonts, sounds or libraries are used. Emoji are rendered by the player's system font.
+All art is drawn in code on the HTML canvas, and all story and puzzles are original. No external images, fonts, sounds or libraries are used: sound effects are synthesised live with the Web Audio API. Emoji are rendered by the player's system font.
 
-## Process evidence: a change we made and tested
+## Process evidence: changes we made and tested
+
+### Change 2: less text, better visuals, and a randomised puzzle every run
+**Feedback from playtesting:** there was too much text, it wasn't visually exciting, and once you'd solved it you could solve it again instantly because nothing changed.
+**Change:** we replaced the instructions with icons and short labels, and added neon glow, particles, screen shake, a player trail and synth sound effects. Puzzles were turned into tap-friendly widgets: cookie slots, letter wheels and URL sockets. Everything is now generated per run (maze, words, cipher shift, positions and layouts), and wrong answers cost time so guessing doesn't pay.
+**Re-test:** an automated Playwright run generated 200 random runs and checked that all of them were solvable (every clue reachable, nothing overlapping). It then played a full game: wrong answers rejected with a time cost, each level solved, win, restart giving a different exit word, a late answer blocked, and a natural timeout. No JS errors.
+
+### Change 1: mobile layout
 
 **Problem found in testing:** on phones (iPhone 13 / Pixel 7 viewports in Playwright), the level tabs overlapped each other and the toast messages covered the touch D-pad, so the player couldn't move while a message was showing.
 

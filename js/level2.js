@@ -1,229 +1,215 @@
 /* Level 2: Broken Website. Platformer + DECODE puzzle.
- * Clues: three broken images reveal their alt-text pieces (R, X, W) when touched;
- * robots.txt explains the cipher (every letter shifted forward 3). Decoded: OUT. */
+ * Each run: a new word, a new cipher shift (1–5), images in new spots, and the layout may be mirrored.
+ * Clues: broken images 🖼 reveal numbered encoded letters; 🤖 robots.txt shows the rule (◀ N, with an example).
+ * Decode on the >_ console by turning each letter wheel back N steps. */
 'use strict';
 
 Levels[2] = {
   name: 'Broken Website',
-  url: 'tab://broken.site/index.html',
-  hint: 'Broken images still describe themselves: touch them and read what they say. The site\'s robots file explains how its robots write. Count along the alphabet strip in the console.',
+  icon: '🤖',
+  url: 'tab://broken.site',
+  hint: '🖼 Touch every broken image. 🤖 robots.txt shows how far to turn each letter back.',
   create() { return createLevel2(); },
 };
 
 function createLevel2() {
-  const ANSWER = 'OUT';
+  const word = Game.run.l2Word;
+  const K = Game.run.shift;
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const shiftL = (ch, n) => A[(A.indexOf(ch) + n + 26 * 4) % 26];
+  const enc = word.split('').map((ch) => shiftL(ch, K));
+  const mirror = Math.random() < 0.5;
+  const mx = (x, w) => (mirror ? W - x - w : x);
   const GRAV = 2000, JUMP = 720, RUN = 270;
+
+  const P = (id, x, y, w, h, label, extra = {}) => ({ id, x: mx(x, w), y, w, h, label, ...extra });
   const plats = [
-    { x: 0, y: 500, w: 380, h: 40, label: '<footer>', ground: true },
-    { x: 520, y: 500, w: 440, h: 40, label: '<footer>', ground: true },
-    { x: 110, y: 410, w: 150, h: 18, label: '[ Submit ]' },
-    { x: 300, y: 325, w: 180, h: 18, label: '🔍 Search…' },
-    { x: 130, y: 235, w: 130, h: 18, label: '♥ Like' },
-    { x: 540, y: 255, w: 110, h: 16, label: '═ scrollbar ═', move: { min: 540, max: 740, speed: 70, dir: 1 } },
-    { x: 770, y: 170, w: 190, h: 18, label: 'nav ▸ home | about' },
+    P('groundA', 0, 500, 380, 40, '<footer>', { ground: true }),
+    P('groundB', 520, 500, 440, 40, '<footer>', { ground: true }),
+    P('submit', 110, 410, 150, 18, '[ Submit ]'),
+    P('search', 300, 325, 180, 18, '🔍 Search'),
+    P('like', 130, 235, 130, 18, '♥ Like'),
+    P('cart', 600, 400, 120, 18, '🛒 Cart'),
+    P('nav', 770, 170, 190, 18, 'nav ▸ home'),
   ];
-  const images = [
-    { x: 172, y: 191, w: 48, h: 40, part: 1, alt: 'R', found: false },
-    { x: 890, y: 126, w: 48, h: 40, part: 2, alt: 'X', found: false },
-    { x: 690, y: 456, w: 48, h: 40, part: 3, alt: 'W', found: false },
-  ];
-  const robots = { x: 24, y: 432, w: 58, h: 66 };
-  const consoleBox = { x: 880, y: 432, w: 62, h: 66 };
-  const START = { x: 120, y: 440 };
-  const p = { x: START.x, y: START.y, w: 26, h: 36, vx: 0, vy: 0, onGround: false, carry: null, flip: false };
-  let readRobots = false;
-  let over = new Set();
-  let lastGuess = '';
+  const lift = { id: 'lift', x: 540, y: 255, w: 110, h: 16, label: '═ scroll ═', move: { min: 540, max: 740, speed: 70, dir: 1 } };
+  if (mirror) { lift.move.min = W - 740 - 110; lift.move.max = W - 540 - 110; lift.x = lift.move.max; lift.move.dir = -1; }
+  plats.push(lift);
+  const byId = Object.fromEntries(plats.map((p) => [p.id, p]));
+
+  // image spots (platform + relative position), pick one per letter
+  const SPOTS = [['like', 0.45], ['nav', 0.7], ['search', 0.5], ['cart', 0.5], ['submit', 0.4], ['groundB', 0.45], ['nav', 0.25], ['groundA', 0.62]];
+  const chosen = shuffle(SPOTS.slice()).slice(0, word.length);
+  // make sure at least one image is up high (like or nav)
+  if (!chosen.some(([id]) => id === 'like' || id === 'nav')) chosen[0] = pick([['like', 0.45], ['nav', 0.7]]);
+  const images = chosen.map(([id, off], i) => {
+    const pl = byId[id];
+    return { x: pl.x + pl.w * off - 24, y: pl.y - 44, w: 48, h: 40, part: i + 1, letter: enc[i], found: false };
+  });
+  shuffle(images); // piece numbers end up in random places
+
+  const G = byId.groundA;
+  const robots = { x: mirror ? G.x + G.w - 24 - 58 : G.x + 24, y: 432, w: 58, h: 66 };
+  const GB = byId.groundB;
+  const consoleBox = { x: mirror ? GB.x + 18 : GB.x + GB.w - 80, y: 432, w: 62, h: 66 };
+  const START = { x: mirror ? W - 146 : 120, y: 440 };
+  const pit = { x: mirror ? W - 520 : 380, w: 140 };
+  const p = { x: START.x, y: START.y, w: 26, h: 36, vx: 0, vy: 0, onGround: false, carry: null, flip: mirror };
+  let readRobots = false, over = new Set();
+  const wheels = enc.slice();
+  const ex = pick(A.split('').filter((c) => !word.includes(c)));
 
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-  function openRobots() {
-    readRobots = true;
-    Game.addNote(2, 'robots', 'robots.txt: <i>every letter we write is shifted FORWARD 3. Step each one BACK 3 to read it (D → A).</i>');
-    Game.openPanel('🤖 robots.txt', `
-      <pre class="mono"># robots.txt — broken.site
-User-agent: *
-Disallow: /exit
+  function ruleHtml() {
+    return `<div class="rule"><span class="robot">🤖</span><div><div class="rule-big">◀ ${K}</div><div class="rule-ex"><b>${shiftL(ex, K)}</b> ➜ <b>${ex}</b></div></div></div>`;
+  }
 
-# Note to humans:
-# We hide our words in the alt text of broken images.
-# Every letter we write is shifted FORWARD 3.
-# To read us, step each letter BACK 3.   (D → A, E → B)</pre>
-      <p>Saved to <b>Notes</b>.</p>
-      <div class="row"><button class="btn primary" type="button" data-close>Close</button></div>`,
-    { onOpen: (b) => { b.onclick = (e) => { if (e.target.closest('[data-close]')) Game.closePanel(); }; } });
+  function openRobots() {
+    if (!readRobots) { readRobots = true; Sound.clue(); FX.burst(robots.x + 29, robots.y + 30, '#a78bfa', 30); }
+    Game.addNote(2, 'robots', `🤖 ◀ ${K} &nbsp; (${shiftL(ex, K)} ➜ ${ex})`);
+    Game.infoPanel('🤖 robots.txt', ruleHtml(), 'OK');
   }
 
   function revealImage(img) {
     if (img.found) return;
     img.found = true;
-    Game.addNote(2, 'alt' + img.part, `Broken image alt text: <span class="mono">alt="piece ${img.part} of 3: ${img.alt}"</span>`);
-    UI.toast(`Broken image says: alt="piece ${img.part} of 3: ${img.alt}"`, 'good');
+    Sound.pickup();
+    FX.burst(img.x + 24, img.y + 20, '#c4b5fd', 24);
+    FX.pop(img.x + 24, img.y - 20, `#${img.part} ${img.letter}`, '#c4b5fd');
+    Game.addNote(2, 'img' + img.part, `🖼 #${img.part} = <b class="mono">${img.letter}</b>`);
   }
 
   function openConsole() {
-    if (Game.solved[1]) {
-      Game.openPanel('DevTools console', `<p>Already decoded. Fragment 2 is <b class="mono">${esc(Game.fragments[1])}</b>.</p>
-        <div class="row"><button class="btn primary" type="button" data-go>Go to Level 3 &rarr;</button></div>`,
-      { onOpen: (b) => { b.onclick = (e) => { if (e.target.closest('[data-go]')) { Game.closePanel(true); Game.enterLevel(3); } }; } });
-      return;
-    }
-    Game.openPanel('&gt;_ DevTools console'.replace('&gt;', '>'), '', { onOpen: (b) => renderConsole(b, '') });
+    if (Game.solved[1]) { Game.storyBeat(2); return; }
+    Game.openPanel('>_ Console', '', { onOpen: (b) => renderConsole(b, '') });
   }
 
   function renderConsole(body, feedback, kind) {
-    const pieces = images.map((i) => `<span class="piece ${i.found ? 'found' : ''}">piece ${i.part}: <b>${i.found ? i.alt : '?'}</b></span>`).join('');
-    const alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((c, i) => `<span>${c}<small>${i + 1}</small></span>`).join('');
-    const found = images.filter((i) => i.found).length;
+    const sorted = images.slice().sort((a, b) => a.part - b.part);
+    const all = sorted.every((i) => i.found);
+    const cols = sorted.map((img, i) => img.found
+      ? `<div class="wheel">
+          <button type="button" class="wbtn" data-w="${i}" data-d="1" aria-label="Letter ${i + 1} up">▲</button>
+          <div class="wletter" aria-live="polite">${wheels[i]}</div>
+          <button type="button" class="wbtn" data-w="${i}" data-d="-1" aria-label="Letter ${i + 1} down">▼</button>
+          <small>#${img.part}</small></div>`
+      : `<div class="wheel off"><div class="wletter">?</div><small>#${img.part}</small></div>`).join('');
     body.innerHTML = `
-      <p class="mono muted">&gt; document.querySelectorAll('img[broken]').alt</p>
-      <div class="pieces">${pieces}</div>
-      <p class="muted">Pieces found: ${found} / 3 &middot; robots.txt: ${readRobots ? '<b>read</b> (see Notes)' : 'not read yet'}</p>
-      <p>Decode the hidden word and enter it.</p>
-      <div class="alpha" aria-hidden="true">${alpha}</div>
-      <form class="row" data-form>
-        <label class="sr" for="decodeInput" style="position:absolute;left:-9999px">Decoded word</label>
-        <input class="text-input" id="decodeInput" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="decoded word" value="${esc(lastGuess)}">
-        <button class="btn primary" type="submit">Run &#9654;</button>
-      </form>
+      ${readRobots ? ruleHtml() : '<p class="center muted">🤖 robots.txt: not read yet</p>'}
+      <div class="wheels">${cols}</div>
+      <div class="row center"><button class="btn primary" type="button" data-run ${all ? '' : 'disabled'}>${all ? '▶ Run' : `🖼 ${sorted.filter((i) => i.found).length}/${sorted.length}`}</button></div>
       <p class="feedback ${kind || ''}" role="alert">${feedback || ''}</p>`;
-    body.onsubmit = (e) => {
-      e.preventDefault();
-      submit(body, $('#decodeInput', body).value);
+    body.onclick = (e) => {
+      const b = e.target.closest('button');
+      if (!b || !Game.live()) return;
+      if (b.dataset.w !== undefined) {
+        const i = +b.dataset.w;
+        wheels[i] = shiftL(wheels[i], +b.dataset.d);
+        Sound.click();
+        b.parentElement.querySelector('.wletter').textContent = wheels[i];
+      } else if ('run' in b.dataset) submit(body);
     };
   }
 
-  function submit(body, raw) {
+  function submit(body) {
     if (!Game.live()) return;
-    const guess = String(raw).toUpperCase().replace(/[^A-Z]/g, '');
-    lastGuess = guess;
-    if (guess === ANSWER) {
-      if (Game.solve(2, ANSWER)) Game.storyBeat(2);
-      return;
-    }
-    Game.stats.wrong++;
-    const found = images.filter((i) => i.found).length;
-    let msg;
-    if (!guess) msg = 'Console error: nothing to run. Type the decoded word.';
-    else if (guess === 'RXW') msg = 'Console error: that is still the encoded text. Apply the robots.txt rule to each letter.';
-    else if (found < 3) msg = `Console error: you've only found ${found} of 3 pieces. Explore the page; broken images hide them.`;
-    else if (guess.length !== 3) msg = 'Console error: the word has one letter per piece (3 letters).';
-    else if (guess === 'UAZ') msg = 'Console error: you shifted forward. The robots say to step BACK.';
-    else msg = 'Console error: decode failed. Step each letter back 3 places using the alphabet strip.';
-    renderConsole(body, msg + ' Try again.', 'bad');
-    const inp = $('#decodeInput', body); inp.focus(); inp.select();
+    if (wheels.join('') === word) { FX.burst(W / 2, H / 2, '#5eead4', 50, 380); if (Game.solve(2, word)) Game.storyBeat(2); return; }
+    const msg = wheels.join('') === enc.join('') ? 'Still encoded. Turn the wheels' : 'Not readable yet';
+    Game.wrong();
+    if (Game.live()) renderConsole(body, `${msg} (−${WRONG_PENALTY}s)`, 'bad');
   }
 
   return {
-    _debug() { return { p, images, readRobots }; },
+    _debug: () => ({ p, images, robots, consoleBox, word, enc, K, mirror }),
     objective() {
-      if (Game.solved[1]) return 'Level 2 solved. Open the "Address Bar" tab to continue.';
-      const found = images.filter((i) => i.found).length;
-      if (found < 3) return `Touch the broken images to read their alt text (${found}/3). Read 🤖 robots.txt. Don't fall in the 404 pit (−3s).`;
-      if (!readRobots) return 'All pieces found. Read 🤖 robots.txt (far left) to learn the code, then use the >_ console.';
-      return 'Go to the >_ console (far right) and enter the decoded word.';
+      if (Game.solved[1]) return '✅ Solved · open 🌐 tab';
+      const f = images.filter((i) => i.found).length;
+      return `🖼 <b>${f}/${images.length}</b> &nbsp;·&nbsp; 🤖 ${readRobots ? '✓' : 'read it'} &nbsp;·&nbsp; then &gt;_ &nbsp;·&nbsp; <span class="muted">mind the 404 pit</span>`;
     },
 
     update(dt) {
-      // moving platform
       for (const pl of plats) {
         pl.dx = 0;
         if (pl.move) {
-          const m = pl.move;
-          const nx = Math.max(m.min, Math.min(m.max, pl.x + m.dir * m.speed * dt));
+          const m = pl.move, nx = Math.max(m.min, Math.min(m.max, pl.x + m.dir * m.speed * dt));
           pl.dx = nx - pl.x; pl.x = nx;
           if (pl.x <= m.min || pl.x >= m.max) m.dir *= -1;
         }
       }
       if (p.carry && p.onGround) p.x += p.carry.dx;
-
       const dir = (Input.held.right ? 1 : 0) - (Input.held.left ? 1 : 0);
       p.vx = dir * RUN;
       if (dir) p.flip = dir < 0;
-      if ((Input.held.jump || Input.held.up) && p.onGround) { p.vy = -JUMP; p.onGround = false; p.carry = null; }
+      if ((Input.held.jump || Input.held.up) && p.onGround) { p.vy = -JUMP; p.onGround = false; p.carry = null; Sound.beep(500, 0.08, 'square', 0.025, 300); }
       p.vy = Math.min(900, p.vy + GRAV * dt);
-
       p.x = Math.max(0, Math.min(W - p.w, p.x + p.vx * dt));
       const prevBottom = p.y + p.h;
       p.y += p.vy * dt;
+      const wasGround = p.onGround;
       p.onGround = false; p.carry = null;
       if (p.vy >= 0) {
         for (const pl of plats) {
           if (p.x + p.w > pl.x + 2 && p.x < pl.x + pl.w - 2 && prevBottom <= pl.y + 1 && p.y + p.h >= pl.y) {
             p.y = pl.y - p.h; p.vy = 0; p.onGround = true; p.carry = pl.move ? pl : null;
+            if (!wasGround) FX.burst(p.x + 13, p.y + p.h, '#5eead4', 6, 80);
             break;
           }
         }
       }
       if (p.y < 0) { p.y = 0; p.vy = Math.max(0, p.vy); }
-
-      // fell into the 404 pit
       if (p.y > H + 20) {
         Game.stats.falls++;
         Object.assign(p, { x: START.x, y: START.y, vx: 0, vy: 0 });
-        Game.penalize(3, '404: you fell out of the page. Back to the top (−3s).');
+        Game.penalize(3, null, pit.x + 70, 460);
         return;
       }
-
-      // triggers (on entering)
       const nowOver = new Set();
-      for (const img of images) if (hit(p, img)) { nowOver.add('img' + img.part); revealImage(img); }
+      for (const img of images) if (hit(p, img)) revealImage(img);
       if (hit(p, robots)) { nowOver.add('robots'); if (!over.has('robots')) { over = nowOver; openRobots(); return; } }
       if (hit(p, consoleBox)) { nowOver.add('console'); if (!over.has('console')) { over = nowOver; openConsole(); return; } }
-      if (Input.pressed.has('action')) {
-        if (nowOver.has('robots')) openRobots();
-        else if (nowOver.has('console')) openConsole();
-        else UI.toast('Nothing to use here. Walk into 🤖 robots.txt or the >_ console.', 'info');
-      }
+      if (Input.pressed.has('action')) { if (nowOver.has('robots')) openRobots(); else if (nowOver.has('console')) openConsole(); }
       over = nowOver;
     },
 
     draw(ctx, t) {
-      // page background
-      ctx.fillStyle = '#0a1024'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#10183a'; ctx.fillRect(0, 0, W, 40);
-      Draw.label(ctx, 'broken.site: Welcome to my homepage!!! (under construction 🚧)', 16, 20, { size: 14, align: 'left', color: '#9aa6c8' });
-      ctx.strokeStyle = 'rgba(167,139,250,.07)';
-      for (let y = 60; y < 480; y += 28) { ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(30 + ((y * 37) % 400) + 200, y); ctx.lineWidth = 8; ctx.stroke(); }
-      ctx.lineWidth = 1;
+      Draw.bg(ctx, t, '#0a0f2a', '#1a0b2e');
+      // header of the "broken site"
+      ctx.fillStyle = 'rgba(16,24,58,.9)'; ctx.fillRect(0, 0, W, 40);
+      Draw.label(ctx, '🚧 my homepage 🚧', W / 2, 20, { size: 15, color: '#fbbf24', glow: '#fbbf24' });
+      // glitch bars
+      for (let i = 0; i < 3; i++) {
+        const y = (t * 60 + i * 180) % H;
+        ctx.fillStyle = 'rgba(167,139,250,.05)'; ctx.fillRect(0, y, W, 6);
+      }
       // 404 pit
-      ctx.fillStyle = '#05060d'; ctx.fillRect(380, 500, 140, 40);
-      Draw.label(ctx, '404 ↓', 450, 520, { size: 18, color: '#fb7185', weight: 800 });
-      // platforms
+      ctx.fillStyle = '#020309'; ctx.fillRect(pit.x, 500, pit.w, 40);
+      Draw.label(ctx, '404', pit.x + pit.w / 2, 518, { size: 22, color: '#fb7185', weight: 900, glow: '#fb7185' });
       for (const pl of plats) {
-        ctx.fillStyle = pl.ground ? '#1b2442' : pl.move ? '#3b2f6b' : '#24305e';
-        Draw.rr(ctx, pl.x, pl.y, pl.w, pl.h, pl.ground ? 0 : 6); ctx.fill();
-        ctx.strokeStyle = pl.move ? '#a78bfa' : '#5eead4'; ctx.globalAlpha = 0.6; ctx.stroke(); ctx.globalAlpha = 1;
+        const color = pl.move ? '#a78bfa' : '#5eead4';
+        Draw.glow(ctx, color, pl.ground ? 0 : 10, () => {
+          ctx.fillStyle = pl.ground ? '#141c40' : pl.move ? '#3b2f6b' : '#1f2a5c';
+          Draw.rr(ctx, pl.x, pl.y, pl.w, pl.h, pl.ground ? 0 : 7); ctx.fill();
+          ctx.strokeStyle = color; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5; ctx.stroke();
+        });
         Draw.label(ctx, pl.label, pl.x + pl.w / 2, pl.y + Math.min(pl.h, 20) / 2 + (pl.ground ? 2 : 0), { size: 11, color: '#c7d2fe' });
       }
-      // broken images
       for (const img of images) {
-        ctx.fillStyle = '#e5e7eb';
-        ctx.fillRect(img.x, img.y, img.w, img.h);
-        ctx.strokeStyle = '#94a3b8'; ctx.strokeRect(img.x, img.y, img.w, img.h);
-        // torn-picture icon
+        const bob = img.found ? 0 : Math.sin(t * 4 + img.part) * 2;
+        Draw.glow(ctx, img.found ? '#a78bfa' : '#f472b6', img.found ? 8 : 18, () => {
+          ctx.fillStyle = '#e5e7eb'; ctx.fillRect(img.x, img.y + bob, img.w, img.h);
+        });
         ctx.fillStyle = '#64748b';
-        ctx.beginPath(); ctx.moveTo(img.x + 6, img.y + img.h - 6); ctx.lineTo(img.x + 18, img.y + 16); ctx.lineTo(img.x + 28, img.y + 26);
-        ctx.lineTo(img.x + 34, img.y + 20); ctx.lineTo(img.x + img.w - 6, img.y + img.h - 6); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(img.x + 6, img.y + bob + img.h - 6); ctx.lineTo(img.x + 18, img.y + bob + 16); ctx.lineTo(img.x + 28, img.y + bob + 26);
+        ctx.lineTo(img.x + 34, img.y + bob + 20); ctx.lineTo(img.x + img.w - 6, img.y + bob + img.h - 6); ctx.closePath(); ctx.fill();
         ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(img.x + 30, img.y); ctx.lineTo(img.x + 22, img.y + 14); ctx.lineTo(img.x + 32, img.y + 22); ctx.stroke(); ctx.lineWidth = 1;
-        if (img.found) Draw.label(ctx, `alt="piece ${img.part}/3: ${img.alt}"`, img.x + img.w / 2, img.y - 12, { size: 12, color: '#c4b5fd', bg: 'rgba(6,10,22,.9)' });
-        else Draw.label(ctx, '?', img.x + img.w / 2, img.y - 10 + Math.sin(t * 4 + img.part) * 2, { size: 14, color: '#c4b5fd', weight: 800 });
+        ctx.beginPath(); ctx.moveTo(img.x + 30, img.y + bob); ctx.lineTo(img.x + 22, img.y + bob + 14); ctx.lineTo(img.x + 32, img.y + bob + 22); ctx.stroke();
+        if (img.found) Draw.label(ctx, `#${img.part} ${img.letter}`, img.x + 24, img.y - 14, { size: 15, color: '#c4b5fd', bg: 'rgba(6,10,22,.92)', mono: true });
+        else Draw.label(ctx, '?', img.x + 24, img.y - 12 + bob, { size: 18, color: '#f472b6', weight: 900, glow: '#f472b6' });
       }
-      // robots.txt sign
-      ctx.fillStyle = readRobots ? '#1c3b38' : '#2a2148';
-      Draw.rr(ctx, robots.x, robots.y, robots.w, robots.h, 8); ctx.fill();
-      ctx.strokeStyle = '#a78bfa'; ctx.stroke();
-      Draw.label(ctx, '🤖', robots.x + robots.w / 2, robots.y + 24, { size: 24 });
-      Draw.label(ctx, 'robots.txt', robots.x + robots.w / 2, robots.y + 52, { size: 10, color: '#c4b5fd' });
-      // console terminal
-      ctx.fillStyle = Game.solved[1] ? '#123b2a' : '#0f2b33';
-      Draw.rr(ctx, consoleBox.x, consoleBox.y, consoleBox.w, consoleBox.h, 8); ctx.fill();
-      ctx.strokeStyle = '#5eead4'; ctx.stroke();
-      Draw.label(ctx, Game.solved[1] ? '✓' : '>_', consoleBox.x + consoleBox.w / 2, consoleBox.y + 26, { size: 22, color: '#5eead4', weight: 800 });
-      Draw.label(ctx, 'console', consoleBox.x + consoleBox.w / 2, consoleBox.y + 52, { size: 10, color: '#5eead4' });
-      // player
-      Draw.pointer(ctx, p.x + p.w / 2, p.y + p.h / 2, 40, { flip: p.flip });
+      Draw.station(ctx, robots.x, robots.y, robots.w, robots.h, '🤖', 'robots', '#a78bfa', t, false);
+      Draw.station(ctx, consoleBox.x, consoleBox.y, consoleBox.w, consoleBox.h, '>_', 'console', '#5eead4', t, Game.solved[1]);
+      Draw.pointer(ctx, p.x + p.w / 2, p.y + p.h / 2, 42, { flip: p.flip });
     },
   };
 }
