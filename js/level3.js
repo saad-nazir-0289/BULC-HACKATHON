@@ -1,87 +1,77 @@
-/* Level 3: Firewall. Top-down server room with two puzzles that build on each other.
- * 1) LOGIC: a firewall circuit (4 input bits → 3 gates → output) blocks the address bar.
- *    Each run builds a new random circuit with exactly ONE input pattern that outputs 1,
- *    so it can be solved by reasoning backwards from the output. A wrong RUN costs time.
- * 2) COMBINE: an access.log hidden behind a server rack gives each fragment's packet
- *    sequence number, which sets the order of the two fragments in the exit URL.
- * Red error ports (✕, ←, 🏠) are fake exits that loop the player back. */
+/* Level 3: Firewall. Sakura courtyard, top-down. Two steps that build on each other:
+ * 1) SEQUENCE: a red 🔥 firewall fence surrounds the address bar. Three stone lanterns
+ *    (ports) stand in the courtyard; touching them in the right order shuts the firewall.
+ *    The order is written on a 📜 scroll hidden just below one of the crates.
+ * 2) COMBINE: the same scroll shows which fragment goes first in the exit address.
+ * Each run: crates, lanterns, scroll and fake exits move, and both orders are random.
+ * Red torii gates (✕, ←, 🏠) are fake exits that loop the player back to the middle. */
 'use strict';
 
 Levels[3] = {
   name: 'Firewall',
   icon: '🌐',
   url: 'tab://firewall/',
-  hint: '🛡 Work backwards from OUT: <b>AND</b> needs both inputs = 1, <b>NOR</b> needs both = 0.<br>📄 A log behind a server rack gives the packet order.',
+  hint: '🔥 The firewall blocks the address bar.<br>📜 A scroll is hidden below a crate. It shows which 🏮 lanterns to touch, in order. Then walk into the address bar.',
   create() { return createLevel3(); },
 };
 
-const GATES = {
-  AND: { f: (a, b) => a & b, tip: 'both 1' },
-  OR: { f: (a, b) => a | b, tip: 'any 1' },
-  XOR: { f: (a, b) => a ^ b, tip: 'different' },
-  NAND: { f: (a, b) => 1 - (a & b), tip: 'not both 1' },
-  NOR: { f: (a, b) => 1 - (a | b), tip: 'both 0' },
-};
-
-/** Random circuit OUT = op3( op1(A,B), op2(C,D) ) with optional NOT on inputs and exactly one solution. */
-function makeCircuit() {
-  const names = Object.keys(GATES);
-  for (;;) {
-    const c = { neg: [0, 1, 2, 3].map(() => Math.random() < 0.35), ops: [pick(names), pick(names), pick(names)] };
-    const sols = [];
-    for (let m = 0; m < 16; m++) {
-      const bits = [3, 2, 1, 0].map((s) => (m >> s) & 1);
-      if (evalCircuit(c, bits)) sols.push(bits);
-    }
-    const nNeg = c.neg.filter(Boolean).length;
-    if (sols.length === 1 && nNeg >= 1 && nNeg <= 2 && c.ops[0] !== c.ops[1]) return { ...c, sol: sols[0] };
-  }
-}
-function evalCircuit(c, bits) {
-  const v = bits.map((b, i) => (c.neg[i] ? 1 - b : b));
-  return GATES[c.ops[2]].f(GATES[c.ops[0]].f(v[0], v[1]), GATES[c.ops[1]].f(v[2], v[3]));
-}
+const PORTS = [
+  { sym: '▲', color: '#e0701f', name: 'orange triangle' },
+  { sym: '●', color: '#2f7fd6', name: 'blue circle' },
+  { sym: '■', color: '#2f9e5a', name: 'green square' },
+];
 
 function createLevel3() {
   const ROOM = { x: 20, y: 110, w: 920, h: 410 };
   const SPEED = 260;
-  const START = { x: 466, y: 200 };
+  const START = { x: 466, y: 210 };
   const run = Game.run;
   const order = run.l1First ? [0, 1] : [1, 0]; // fragment index for URL slot 1, slot 2
-  const circuit = makeCircuit();
   const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-
-  const SLOTS = shuffle([{ x: 60, y: 370 }, { x: 740, y: 370 }, { x: 360, y: 300 }, { x: 680, y: 250 }, { x: 120, y: 240 }, { x: 430, y: 410 }]);
-  const RACKS = shuffle([
-    { label: '🖥 web-01', w: 160, h: 54 },
-    { label: '🗄 db-02', w: 140, h: 58 },
-    { label: '📦 cache-03', w: 180, h: 50 },
-    { label: '🗑 /tmp', w: 120, h: 56 },
-  ]);
-  const obstacles = RACKS.map((f, i) => ({ ...f, x: Math.min(SLOTS[i].x, ROOM.x + ROOM.w - f.w - 4), y: SLOTS[i].y }));
-  const term = { x: SLOTS[4].x + 30, y: SLOTS[4].y, w: 70, h: 56 };
+  const grow = (r, m) => ({ x: r.x - m, y: r.y - m, w: r.w + 2 * m, h: r.h + 2 * m });
 
   const urlBar = { x: rand(200, 300), y: 112, w: 440, h: 40 };
-  // the firewall: a U-shaped wall around the address bar, solid until the circuit outputs 1
+  // firewall fence: a U shape around the address bar, solid until the lanterns are lit in order
   const fx0 = urlBar.x - 30, fx1 = urlBar.x + urlBar.w + 30;
   const wall = [
-    { x: fx0, y: ROOM.y, w: 16, h: 74 },
-    { x: fx1 - 16, y: ROOM.y, w: 16, h: 74 },
-    { x: fx0, y: ROOM.y + 58, w: fx1 - fx0, h: 16 },
+    { x: fx0, y: ROOM.y, w: 16, h: 76 },
+    { x: fx1 - 16, y: ROOM.y, w: 16, h: 76 },
+    { x: fx0, y: ROOM.y + 60, w: fx1 - fx0, h: 16 },
   ];
   const fakeExits = [
     { icon: '✕', x: rand(0, 1) ? 880 : 34, y: 124, w: 44, h: 44 },
-    rand(0, 1) ? { icon: '←', x: 20, y: rand(200, 300), w: 36, h: 90 } : { icon: '←', x: 904, y: rand(200, 300), w: 36, h: 90 },
-    { icon: '🏠', x: rand(0, 1) ? rand(220, 330) : rand(600, 660), y: 484, w: 80, h: 36 },
+    rand(0, 1) ? { icon: '←', x: 20, y: rand(220, 300), w: 36, h: 90 } : { icon: '←', x: 904, y: rand(220, 300), w: 36, h: 90 },
+    { icon: '🏠', x: rand(0, 1) ? rand(200, 320) : rand(600, 680), y: 484, w: 80, h: 36 },
   ];
 
-  // the log hides just below one of the racks, never on a fake exit or the terminal
+  const SLOTS = shuffle([{ x: 60, y: 380 }, { x: 740, y: 380 }, { x: 360, y: 320 }, { x: 680, y: 260 }, { x: 110, y: 240 }]);
+  const FURN = shuffle([
+    { label: '⬇ Downloads', w: 170, h: 46 },
+    { label: '⚙ Settings', w: 140, h: 56 },
+    { label: '🍪 Accept all?', w: 200, h: 44 },
+    { label: '🗑 Trash', w: 110, h: 56 },
+  ]);
+  const obstacles = FURN.map((f, i) => ({ ...f, x: Math.min(SLOTS[i].x, ROOM.x + ROOM.w - f.w - 4), y: SLOTS[i].y }));
+
+  // the scroll peeks out just below one crate
   let note = null;
   for (const o of shuffle(obstacles.slice())) {
     const n = { x: o.x + rand(10, o.w - 50), y: o.y + o.h + 4, w: 38, h: 38 };
-    if (n.y + n.h < ROOM.y + ROOM.h && !fakeExits.some((f) => hit(n, f)) && !hit(n, { x: term.x - 10, y: term.y - 10, w: term.w + 20, h: term.h + 30 }) && !obstacles.some((q) => hit(n, q))) { note = n; break; }
+    if (n.y + n.h < ROOM.y + ROOM.h && !fakeExits.some((f) => hit(n, grow(f, 6))) && !obstacles.some((q) => hit(n, q))) { note = n; break; }
   }
-  if (!note) note = { x: ROOM.x + 60, y: ROOM.y + 90, w: 38, h: 38 };
+  if (!note) note = { x: ROOM.x + 60, y: ROOM.y + 100, w: 38, h: 38 };
+
+  // three lantern "ports" in free spots
+  const startBox = { x: START.x - 40, y: START.y - 30, w: 110, h: 100 };
+  const lanterns = [];
+  for (let tries = 0; lanterns.length < 3 && tries < 2000; tries++) {
+    const l = { x: rand(ROOM.x + 20, ROOM.x + ROOM.w - 70), y: rand(ROOM.y + 100, ROOM.y + ROOM.h - 70), w: 44, h: 56 };
+    const g = grow(l, 22);
+    if (obstacles.some((o) => hit(g, o)) || fakeExits.some((f) => hit(g, f)) || hit(g, note) || hit(g, startBox) ||
+        wall.some((w) => hit(g, w)) || lanterns.some((q) => hit(grow(q, 50), l))) continue;
+    lanterns.push({ ...l, port: PORTS[lanterns.length], lit: false });
+  }
+  const seq = shuffle([0, 1, 2]); // lantern indices in the order to touch them
 
   const decoys = shuffle(['HOME', 'BACK', 'TAB', 'WWW', 'NEW']).slice(0, 2);
   const chips = shuffle([
@@ -89,95 +79,62 @@ function createLevel3() {
     { text: Game.fragments[1], icon: '🤖', real: 1 },
     ...decoys.map((d) => ({ text: d, icon: '🔗', real: -1 })),
   ]);
-  const logLines = shuffle([0, 1, 2]);
   const p = { x: START.x, y: START.y, w: 28, h: 36, flip: false };
-  let readNote = false, fwOpen = false, over = new Set(), sockets = [], layer = null;
-  const bits = [0, 0, 0, 0];
+  let readNote = false, fwOpen = false, step = 0, over = new Set(), sockets = [], layer = null, lastBump = 0;
 
-  const blocked = (r) => obstacles.some((o) => hit(r, o)) || hit(r, term) || (!fwOpen && wall.some((w) => hit(r, w)));
+  const blocked = (r) => obstacles.some((o) => hit(r, o)) || (!fwOpen && wall.some((w) => hit(r, w)));
 
   function loopBack(icon) {
     Game.stats.loops++;
     FX.burst(p.x + 14, p.y + 18, PAL.red, 30);
     Object.assign(p, { x: START.x, y: START.y });
-    FX.burst(p.x + 14, p.y + 18, PAL.teal, 30);
+    FX.burst(p.x + 14, p.y + 18, PAL.petal, 30);
     FX.pop(p.x + 14, p.y - 10, '↻', PAL.red);
     FX.kick(8); Sound.loop();
     UI.toast(`${icon} … ↻ same page`, 'info');
   }
 
-  /* ---------- access.log (hidden clue) ---------- */
-  function logHtml() {
-    const fr = (i) => `${i === 0 ? '🍪' : '🤖'} <b>${esc(Game.fragments[i] || '???')}</b>`;
-    const all = [
-      `<span class="ok">RECV</span> seq=${order.indexOf(0) + 1} ${fr(0)}`,
-      `<span class="ok">RECV</span> seq=${order.indexOf(1) + 1} ${fr(1)}`,
-      `<span class="bad">DROP</span> seq=0 🔗 ${esc(decoys[0])}`,
-    ];
-    return `<div class="term-log mono"><div class="muted">$ cat access.log</div>${logLines.map((i) => `<div>${all[i]}</div>`).join('')}<div class="muted"># exit = tab://exit/ + seq1 + seq2</div></div>`;
+  const portTag = (i) => { const pt = lanterns[i].port; return `<span class="port" style="--c:${pt.color}" aria-label="${pt.name}">${pt.sym}</span>`; };
+  const seqHtml = () => seq.map(portTag).join('<span class="arrow">➜</span>');
+  const orderIcons = () => order.map((i) => (i === 0 ? '🍪' : '🤖'));
+
+  /* ---------- the scroll (hidden clue) ---------- */
+  function noteHtml() {
+    const [a, b] = orderIcons();
+    return `<div class="note-card">
+      <div class="scroll-row"><span class="scroll-k">🔥 off</span><span class="scroll-v">🏮 ${seqHtml()}</span></div>
+      <div class="scroll-row"><span class="scroll-k">🌐 exit</span><span class="scroll-v note-order"><span class="mono small">tab://exit/</span>${a}<b>+</b>${b}</span></div>
+    </div>`;
   }
   function openNote() {
-    if (!readNote) { readNote = true; Sound.clue(); FX.burst(note.x + 19, note.y + 19, PAL.teal, 30); }
-    const [a, b] = order.map((i) => (i === 0 ? '🍪' : '🤖'));
-    Game.addNote(3, 'log', `📄 access.log: ${a} first, then ${b}`);
-    Game.infoPanel('📄 access.log', logHtml(), 'OK');
+    if (!readNote) { readNote = true; Sound.clue(); FX.burst(note.x + 19, note.y + 19, PAL.petal, 30); }
+    const [a, b] = orderIcons();
+    Game.addNote(3, 'scroll', `📜 🏮 ${seq.map((i) => lanterns[i].port.sym).join(' → ')} · 🌐 ${a} + ${b}`);
+    Game.infoPanel('📜 Scroll', noteHtml(), 'OK');
   }
 
-  /* ---------- firewall circuit (logic puzzle) ---------- */
-  function circuitSvg() {
-    const IY = [34, 80, 140, 186], ink = '#4a2c1f';
-    const nm = (i) => `${circuit.neg[i] ? 'NOT ' : ''}${'ABCD'[i]}`;
-    let s = `<svg class="circuit" viewBox="0 0 420 220" role="img" aria-label="OUT = ${circuit.ops[2]} of ( ${circuit.ops[0]} of ${nm(0)}, ${nm(1)} ) and ( ${circuit.ops[1]} of ${nm(2)}, ${nm(3)} )">`;
-    const wire = (d, on) => `<path d="${d}" fill="none" stroke="${on ? '#2fb3a0' : ink}" stroke-width="${on ? 5 : 3}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const gate = (x, y, w, h, t) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff7ea" stroke="${ink}" stroke-width="3"/><text x="${x + w / 2}" y="${y + h / 2 + 7}" text-anchor="middle" class="g">${t}</text>`;
-    IY.forEach((y, i) => {
-      const ty = i % 2 === 0 ? y + 12 : y - 12;
-      s += wire(`M40 ${y} H128 V${ty} H150`, bits[i]);
-    });
-    s += wire('M232 57 H252 V96 H272', 0) + wire('M232 163 H252 V124 H272', 0) + wire('M354 110 H376', fwOpen);
-    IY.forEach((y, i) => {
-      if (circuit.neg[i]) s += `<rect x="62" y="${y - 13}" width="52" height="26" rx="7" fill="#ffe2e0" stroke="#d9483b" stroke-width="2.5"/><text x="88" y="${y + 6}" text-anchor="middle" class="n">NOT</text>`;
-      s += `<circle cx="24" cy="${y}" r="18" fill="${bits[i] ? '#2fb3a0' : '#fff'}" stroke="${ink}" stroke-width="3"/><text x="24" y="${y + 7}" text-anchor="middle" class="i" fill="${bits[i] ? '#fff' : ink}">${'ABCD'[i]}</text>`;
-    });
-    s += gate(150, 26, 82, 62, circuit.ops[0]) + gate(150, 132, 82, 62, circuit.ops[1]) + gate(272, 80, 82, 60, circuit.ops[2]);
-    s += `<text x="398" y="119" text-anchor="middle" font-size="26">${fwOpen ? '🔓' : '🔒'}</text></svg>`;
-    return s;
-  }
-  function renderFw(body, feedback, kind) {
-    const used = [...new Set(circuit.ops)];
-    const legend = used.map((o) => `<span class="pill"><b class="mono">${o}</b> ${GATES[o].tip}</span>`).join('') +
-      (circuit.neg.some(Boolean) ? '<span class="pill"><b class="mono">NOT</b> flips</span>' : '');
-    body.innerHTML = `
-      <p class="center fw-goal">Set the inputs so <b class="mono">OUT = 1</b></p>
-      <div class="fw-grid">${circuitSvg()}<div class="fw-side">
-      <div class="bits">${bits.map((b, i) => `<button type="button" class="bit ${b ? 'on' : ''}" data-bit="${i}" aria-pressed="${!!b}" aria-label="Input ${'ABCD'[i]} is ${b}" ${fwOpen ? 'disabled' : ''}><small>${'ABCD'[i]}</small>${b}</button>`).join('')}</div>
-      <div class="legend">${legend}</div>
-      <div class="row center"><button class="btn primary big-go" type="button" data-run ${fwOpen ? 'disabled' : ''}>▶ RUN</button></div>
-      <p class="feedback ${kind || ''}" role="alert">${feedback || ''}</p></div></div>`;
-    body.onclick = (e) => {
-      const b = e.target.closest('button');
-      if (!b || !Game.live() || fwOpen) return;
-      if (b.dataset.bit !== undefined) { bits[+b.dataset.bit] ^= 1; Sound.click(); renderFw(body); body.querySelector(`[data-bit="${b.dataset.bit}"]`).focus(); }
-      else if ('run' in b.dataset) runFw(body);
-    };
-  }
-  function runFw(body) {
-    if (!Game.live()) return;
-    if (evalCircuit(circuit, bits)) {
-      fwOpen = true;
-      Sound.clue();
-      Game.addNote(3, 'fw', `🛡 firewall: A B C D = <span class="mono">${bits.join(' ')}</span>`);
-      renderFw(body, '✓ OUT = 1 · firewall down', 'good');
-      FX.burst(urlBar.x + urlBar.w / 2, urlBar.y + 60, PAL.teal, 70, 360);
-      UI.toast('🛡 Firewall down · address bar open', 'good');
-      setTimeout(() => { if (Game.live() && Game.panelOpen) Game.closePanel(); }, 900);
+  /* ---------- lanterns (shut the firewall) ---------- */
+  function touchLantern(i) {
+    const l = lanterns[i];
+    if (fwOpen || l.lit) return;
+    if (seq[step] === i) {
+      l.lit = true; step++;
+      Sound.beep(520 + step * 160, 0.12, 'triangle', 0.06);
+      FX.burst(l.x + 22, l.y + 20, l.port.color, 26);
+      if (step === 3) {
+        fwOpen = true;
+        Sound.good();
+        FX.burst(urlBar.x + urlBar.w / 2, ROOM.y + 60, PAL.petal, 80, 380);
+        FX.kick(6);
+        UI.toast('🔥 Firewall down! Walk into the address bar', 'good');
+      } else UI.toast(`🏮 ${step}/3`, 'info');
       return;
     }
-    Game.wrong(5);
-    if (Game.live()) renderFw(body, 'OUT = 0 · access denied (−5s)', 'bad');
-  }
-  function openFw() {
-    Game.openPanel('🛡 Firewall', '', { onOpen: (b) => renderFw(b, fwOpen ? '✓ already open' : '', fwOpen ? 'good' : '') });
+    lanterns.forEach((q) => { q.lit = false; });
+    step = 0;
+    FX.burst(l.x + 22, l.y + 20, PAL.red, 30);
+    Game.wrong(3);
+    UI.toast(readNote ? '✖ Wrong lantern · all reset (−3s)' : '✖ Wrong lantern (−3s) · find the 📜 scroll first', 'bad');
   }
 
   /* ---------- address bar (combine both fragments) ---------- */
@@ -190,8 +147,9 @@ function createLevel3() {
       return `<button type="button" class="socket ${c ? 'filled' : ''}" data-sock="${i}" aria-label="Slot ${i + 1}: ${c ? c.text : 'empty'}">${c ? `${c.icon} ${esc(c.text)}` : '＿＿'}</button>`;
     }).join('');
     const chipHtml = chips.map((c, i) => `<button type="button" class="url-chip" data-chip="${i}" ${sockets.includes(c) ? 'disabled' : ''}>${c.icon} <b>${esc(c.text)}</b></button>`).join('');
+    const [a, b] = orderIcons();
     body.innerHTML = `
-      ${readNote ? logHtml() : '<p class="center muted">📄 No packet log found yet…</p>'}
+      ${readNote ? `<p class="center note-order">${a}<b>+</b>${b}</p>` : '<p class="center muted">📜 The scroll shows the order…</p>'}
       <div class="urlrow"><span class="prefix mono">tab://exit/</span>${sock}</div>
       <div class="chips center">${chipHtml}</div>
       <div class="row center">
@@ -200,31 +158,32 @@ function createLevel3() {
       </div>
       <p class="feedback ${kind || ''}" role="alert">${feedback || ''}</p>`;
     body.onclick = (e) => {
-      const b = e.target.closest('button');
-      if (!b || !Game.live()) return;
-      if (b.dataset.chip !== undefined) {
-        const c = chips[+b.dataset.chip];
+      const btn = e.target.closest('button');
+      if (!btn || !Game.live()) return;
+      if (btn.dataset.chip !== undefined) {
+        const c = chips[+btn.dataset.chip];
         if (sockets.length < 2 && !sockets.includes(c)) { sockets.push(c); Sound.click(); renderUrl(body); const n = body.querySelector(sockets.length === 2 ? '[data-go]' : '.url-chip:not(:disabled)'); if (n) n.focus(); }
-      } else if (b.dataset.sock !== undefined) { sockets.splice(+b.dataset.sock, 1); renderUrl(body); }
-      else if ('clear' in b.dataset) { sockets = []; renderUrl(body); }
-      else if ('go' in b.dataset) submit(body);
+      } else if (btn.dataset.sock !== undefined) { sockets.splice(+btn.dataset.sock, 1); renderUrl(body); }
+      else if ('clear' in btn.dataset) { sockets = []; renderUrl(body); }
+      else if ('go' in btn.dataset) submit(body);
     };
   }
   function submit(body) {
     if (!Game.live()) return; // after 00:00 nothing can win
     const typed = sockets.map((c) => c.text).join('');
     if (typed === run.answer) { Game.win(); return; }
-    const msg = sockets.some((c) => c.real < 0) ? '404 · that packet was dropped' : '404 · wrong packet order';
+    const msg = sockets.some((c) => c.real < 0) ? '404 · that’s not one of your fragments' : '404 · wrong order';
     sockets = [];
     Game.wrong(10);
     if (Game.live()) renderUrl(body, `${msg} (−10s)`, 'bad');
   }
 
   return {
-    _debug: () => ({ p, note, term, urlBar, fakeExits, chips, order, circuit, openFw: () => { fwOpen = true; } }),
+    _debug: () => ({ p, note, lanterns, seq, urlBar, wall, fakeExits, chips, order, openFw: () => { fwOpen = true; } }),
     objective() {
-      if (!fwOpen) return `🛡 Hack the firewall: <b>OUT = 1</b>${readNote ? '' : ' &nbsp;·&nbsp; 📄 find the log'} &nbsp;·&nbsp; <span class="muted">red ports are fake</span>`;
-      return readNote ? '🌐 Address bar open · build the exit URL' : '🌐 Address bar open &nbsp;·&nbsp; 📄 find the packet log';
+      if (fwOpen) return '🌐 Firewall down! Walk into the <b>address bar</b> and build the exit';
+      if (!readNote) return '🔥 A firewall blocks the exit &nbsp;·&nbsp; 📜 find the hidden <b>scroll</b> &nbsp;·&nbsp; <span class="muted">red gates are fake</span>';
+      return `🏮 Touch the lanterns in order: <b>${seq.map((i, k) => `<span style="color:${lanterns[i].port.color}${k < step ? ';opacity:.45' : ''}">${lanterns[i].port.sym}</span>`).join(' ➜ ')}</b> &nbsp;(${step}/3)`;
     },
 
     update(dt) {
@@ -232,101 +191,100 @@ function createLevel3() {
       const len = Math.hypot(d.x, d.y) || 1;
       if (d.x) p.flip = d.x < 0;
       const nx = Math.max(ROOM.x, Math.min(ROOM.x + ROOM.w - p.w, p.x + (d.x / len) * SPEED * dt));
-      if (!blocked({ ...p, x: nx })) p.x = nx;
       const ny = Math.max(ROOM.y, Math.min(ROOM.y + ROOM.h - p.h, p.y + (d.y / len) * SPEED * dt));
-      if (!blocked({ ...p, y: ny })) p.y = ny;
+      let bumped = false;
+      if (!blocked({ ...p, x: nx })) p.x = nx; else if (!fwOpen && wall.some((w) => hit({ ...p, x: nx }, w))) bumped = true;
+      if (!blocked({ ...p, y: ny })) p.y = ny; else if (!fwOpen && wall.some((w) => hit({ ...p, y: ny }, w))) bumped = true;
+      if (bumped && performance.now() - lastBump > 3500) {
+        lastBump = performance.now();
+        Sound.bad();
+        UI.toast(readNote ? '🔥 Firewall is on · touch the 🏮 lanterns in order' : '🔥 Firewall! Find the 📜 scroll to shut it down', 'bad');
+      }
 
       for (const f of fakeExits) if (hit(p, f)) { loopBack(f.icon); return; }
       const nowOver = new Set();
-      const zones = [
-        ['note', note, openNote],
-        ['term', { x: term.x - 8, y: term.y - 8, w: term.w + 16, h: term.h + 16 }, openFw],
-        ['url', { ...urlBar, h: urlBar.h + 6 }, openUrl],
-      ];
-      for (const [k, r, fn] of zones) {
-        if (k === 'url' && !fwOpen) continue;
-        if (hit(p, r)) { nowOver.add(k); if (!over.has(k)) { over = nowOver; fn(); return; } }
-      }
-      if (Input.pressed.has('action')) for (const [k, , fn] of zones) if (nowOver.has(k)) { fn(); break; }
+      lanterns.forEach((l, i) => { if (hit(p, l)) { nowOver.add('l' + i); if (!over.has('l' + i)) touchLantern(i); } });
+      if (hit(p, note)) { nowOver.add('note'); if (!over.has('note')) { over = nowOver; openNote(); return; } }
+      if (fwOpen && hit(p, { ...urlBar, h: urlBar.h + 6 })) { nowOver.add('url'); if (!over.has('url')) { over = nowOver; openUrl(); return; } }
+      if (Input.pressed.has('action')) { if (nowOver.has('note')) openNote(); else if (nowOver.has('url')) openUrl(); }
       over = nowOver;
     },
 
     draw(ctx, t) {
       if (!layer) {
         layer = Draw.layer(W, H, (g) => {
-          // ceiling: a row of server racks
-          g.fillStyle = '#231b33'; g.fillRect(0, 0, W, ROOM.y);
-          for (let x = 0; x < W; x += 48) { g.fillStyle = '#2e2444'; g.fillRect(x + 4, 8, 40, 92); g.fillStyle = '#3b3058'; for (let y = 16; y < 92; y += 12) g.fillRect(x + 8, y, 32, 6); }
-          g.fillStyle = 'rgba(35,27,51,.75)'; g.fillRect(0, 0, W, ROOM.y);
-          Draw.label(g, 'FIREWALL', W / 2, 30, { size: 28, color: '#7ff0dc', outline: '#120c1c', outlineW: 6, pixel: true });
-          // floor: raised-floor tiles with a teal grid
-          g.fillStyle = '#2c2440'; g.fillRect(ROOM.x, ROOM.y, ROOM.w, ROOM.h);
+          Draw.sky(g, W, 110, { scenery: false });
+          Draw.tree(g, 60, 112, 90); Draw.tree(g, 900, 112, 84);
+          Draw.pagoda(g, 770, 22, 60, 86);
+          Draw.label(g, 'THE LAST TAB', W / 2, 30, { size: 26, color: PAL.paper, outline: PAL.ink, outlineW: 6, pixel: true });
+          // stone courtyard
           for (let y = ROOM.y; y < ROOM.y + ROOM.h; y += 40) for (let x = ROOM.x; x < ROOM.x + ROOM.w; x += 40) {
-            g.fillStyle = ((x + y) / 40) % 2 ? '#352b4e' : '#30274a'; g.fillRect(x + 1, y + 1, 38, 38);
-            g.fillStyle = 'rgba(47,179,160,.18)'; g.fillRect(x, y, 40, 1); g.fillRect(x, y, 1, 40);
+            g.fillStyle = ((x + y) / 40) % 2 ? '#e3cfa8' : '#dcc59b'; g.fillRect(x, y, 40, 40);
+            g.fillStyle = 'rgba(122,90,63,.25)'; g.fillRect(x, y + 38, 40, 2); g.fillRect(x + 38, y, 2, 40);
           }
-          // circuit traces on the floor
-          g.strokeStyle = 'rgba(47,179,160,.25)'; g.lineWidth = 3;
-          for (let i = 0; i < 9; i++) {
-            const y = ROOM.y + 90 + ((i * 97) % (ROOM.h - 120)), x = ROOM.x + ((i * 211) % (ROOM.w - 200));
-            g.beginPath(); g.moveTo(x, y); g.lineTo(x + 80, y); g.lineTo(x + 110, y + 30); g.lineTo(x + 190, y + 30); g.stroke();
-            g.fillStyle = 'rgba(47,179,160,.4)'; g.fillRect(x + 186, y + 26, 8, 8);
-          }
-          g.strokeStyle = '#120c1c'; g.lineWidth = 6; g.strokeRect(ROOM.x - 3, ROOM.y - 3, ROOM.w + 6, ROOM.h + 6);
-          // server racks
+          for (let i = 0; i < 26; i++) Draw.petal(g, ROOM.x + ((i * 137) % ROOM.w), ROOM.y + ((i * 89) % ROOM.h), 4, i);
+          g.strokeStyle = PAL.woodDark; g.lineWidth = 6; g.strokeRect(ROOM.x - 3, ROOM.y - 3, ROOM.w + 6, ROOM.h + 6);
+          // furniture (wooden crates)
           for (const o of obstacles) {
-            g.fillStyle = '#120c1c'; Draw.rr(g, o.x, o.y + 6, o.w, o.h, 8); g.fill();
-            g.fillStyle = '#4a3f63'; Draw.rr(g, o.x, o.y, o.w, o.h, 8); g.fill();
-            g.fillStyle = '#5c5078'; g.fillRect(o.x + 6, o.y + 5, o.w - 12, 4);
-            for (let x = o.x + 10; x < o.x + o.w - 10; x += 12) { g.fillStyle = '#2a2238'; g.fillRect(x, o.y + o.h - 12, 8, 5); }
-            Draw.label(g, o.label, o.x + o.w / 2 - 12, o.y + o.h / 2 + 1, { size: 16, color: '#fff', outline: '#120c1c', outlineW: 4 });
+            g.fillStyle = PAL.woodDark; Draw.rr(g, o.x, o.y + 6, o.w, o.h, 8); g.fill();
+            g.fillStyle = PAL.woodLight; Draw.rr(g, o.x, o.y, o.w, o.h, 8); g.fill();
+            g.fillStyle = 'rgba(91,52,38,.35)'; g.fillRect(o.x + 6, o.y + o.h / 2 - 1, o.w - 12, 2);
+            Draw.label(g, o.label, o.x + o.w / 2, o.y + o.h / 2, { size: 15, color: PAL.paper, outline: PAL.woodDark, outlineW: 4 });
           }
-          // fake exits: red error ports
+          // fake exits: little red torii gates that lead nowhere
           for (const f of fakeExits) {
-            g.fillStyle = 'rgba(217,72,59,.28)'; Draw.rr(g, f.x, f.y, f.w, f.h, 8); g.fill();
-            g.strokeStyle = PAL.red; g.lineWidth = 3; g.setLineDash([6, 4]); g.stroke(); g.setLineDash([]);
-            Draw.label(g, f.icon, f.x + f.w / 2, f.y + f.h / 2, { size: 20, color: '#fff', outline: PAL.red, outlineW: 4 });
+            g.fillStyle = 'rgba(217,72,59,.18)'; g.fillRect(f.x, f.y, f.w, f.h);
+            Draw.torii(g, f.x + 2, f.y + 4, f.w - 4, f.h - 6);
+            Draw.label(g, f.icon, f.x + f.w / 2, f.y + f.h / 2 + 4, { size: 18, color: '#fff', outline: PAL.red, outlineW: 4 });
           }
-          Draw.glow(g, 'rgba(47,179,160,.5)', urlBar.x + urlBar.w / 2, urlBar.y + 22, 220);
+          Draw.glow(g, 'rgba(47,179,160,.55)', urlBar.x + urlBar.w / 2, urlBar.y + 22, 200);
           Draw.overlay(g);
         });
       }
       ctx.drawImage(layer, 0, 0, W, H);
       const pulse = 0.5 + 0.5 * Math.sin(t * 3);
-      Draw.label(ctx, `🍪 ${Game.fragments[0] || '???'}`, W / 2 - 110, 78, { size: 19, color: PAL.ink, bg: PAL.paper, border: PAL.orange });
-      Draw.label(ctx, `🤖 ${Game.fragments[1] || '???'}`, W / 2 + 110, 78, { size: 19, color: PAL.ink, bg: PAL.paper, border: PAL.purple });
-      // blinking rack LEDs (a few rects per rack)
-      obstacles.forEach((o, i) => {
-        for (let k = 0; k < 3; k++) { const on = Math.sin(t * (3 + k) + i * 2 + k) > 0; ctx.fillStyle = on ? (k === 2 ? '#ff6b5e' : '#57f2c9') : '#2a2238'; ctx.fillRect(o.x + o.w - 14 - k * 9, o.y + o.h / 2 - 3, 5, 6); }
-      });
+      Draw.label(ctx, `🍪 ${Game.fragments[0] || '???'}`, W / 2 - 100, 76, { size: 20, color: PAL.ink, bg: PAL.paper, border: PAL.orange });
+      Draw.label(ctx, `🤖 ${Game.fragments[1] || '???'}`, W / 2 + 100, 76, { size: 20, color: PAL.ink, bg: PAL.paper, border: PAL.purple });
       // the address bar: the only real exit
-      ctx.fillStyle = '#120c1c'; Draw.rr(ctx, urlBar.x, urlBar.y + 8, urlBar.w, urlBar.h - 4, 18); ctx.fill();
+      ctx.fillStyle = PAL.ink; Draw.rr(ctx, urlBar.x, urlBar.y + 8, urlBar.w, urlBar.h - 4, 18); ctx.fill();
       ctx.fillStyle = PAL.paper; Draw.rr(ctx, urlBar.x, urlBar.y + 4, urlBar.w, urlBar.h - 4, 18); ctx.fill();
-      ctx.strokeStyle = fwOpen ? PAL.teal : '#9a8cb5'; ctx.lineWidth = fwOpen ? 3 + 2 * pulse : 3; ctx.stroke();
-      Draw.label(ctx, `🌐 tab://exit/${Math.floor(t * 2) % 2 ? '▌' : ''}`, urlBar.x + 20, urlBar.y + 23, { size: 17, color: PAL.ink, align: 'left', mono: true });
-      // firewall wall
+      ctx.strokeStyle = PAL.teal; ctx.lineWidth = fwOpen ? 3 + 2 * pulse : 3; ctx.stroke();
+      Draw.label(ctx, `🌐 tab://exit/${Math.floor(t * 2) % 2 ? '▌' : ''}`, urlBar.x + 20, urlBar.y + 23, { size: 18, color: PAL.ink, align: 'left', mono: true });
+      // firewall: a red shrine fence with flickering flames
       if (!fwOpen) {
-        const flick = Math.floor(t * 3) % 2;
         for (const w of wall) {
-          ctx.fillStyle = '#5e1713'; ctx.fillRect(w.x, w.y, w.w, w.h);
-          ctx.fillStyle = flick ? '#e0523f' : '#c8402f';
-          for (let y = w.y + 2, r = 0; y < w.y + w.h - 3; y += 8, r++) for (let x = w.x + 2 + (r % 2 ? 7 : 0); x < w.x + w.w - 3; x += 16) ctx.fillRect(x, y, Math.min(13, w.x + w.w - 2 - x), 5);
+          ctx.fillStyle = '#7a2a22'; ctx.fillRect(w.x, w.y + 3, w.w, w.h);
+          ctx.fillStyle = PAL.red; ctx.fillRect(w.x, w.y, w.w, w.h - 3);
+          ctx.fillStyle = '#2b1a14';
+          if (w.w > w.h) for (let x = w.x + 14; x < w.x + w.w - 8; x += 28) ctx.fillRect(x, w.y + 2, 4, w.h - 7);
+          else for (let y = w.y + 14; y < w.y + w.h - 8; y += 28) ctx.fillRect(w.x + 2, y, w.w - 7, 4);
         }
-        Draw.label(ctx, '🛡 FIREWALL · OUT = 0', (fx0 + fx1) / 2, ROOM.y + 66, { size: 14, color: '#fff', bg: '#7a1f1a', border: '#ff8a7a', mono: true });
-      } else {
-        ctx.strokeStyle = 'rgba(87,242,201,.75)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
-        ctx.strokeRect(fx0, ROOM.y, fx1 - fx0, 74); ctx.setLineDash([]);
+        const bottom = wall[2];
+        for (let x = bottom.x + 10, k = 0; x < bottom.x + bottom.w - 6; x += 34, k++) {
+          const fh = 9 + 5 * Math.sin(t * 9 + k * 1.7);
+          ctx.fillStyle = '#f08a3c'; ctx.beginPath(); ctx.moveTo(x - 6, bottom.y + 1); ctx.lineTo(x, bottom.y - fh); ctx.lineTo(x + 6, bottom.y + 1); ctx.fill();
+          ctx.fillStyle = '#f5c542'; ctx.beginPath(); ctx.moveTo(x - 3, bottom.y + 1); ctx.lineTo(x, bottom.y - fh * 0.55); ctx.lineTo(x + 3, bottom.y + 1); ctx.fill();
+        }
+        Draw.label(ctx, '🔥 FIREWALL', (fx0 + fx1) / 2, bottom.y + 8, { size: 14, color: '#fff', bg: PAL.red, border: '#2b1a14' });
       }
-      // firewall terminal
-      Draw.station(ctx, term.x, term.y, term.w, term.h, '🛡', PAL.red, t, fwOpen);
-      Draw.label(ctx, fwOpen ? 'OUT=1' : 'OUT=0', term.x + term.w / 2, term.y + term.h + 18, { size: 14, color: fwOpen ? '#57f2c9' : '#ff8a7a', outline: '#120c1c', outlineW: 4, mono: true });
-      // packet log peeking out from behind a rack
-      if (!readNote) Draw.glow(ctx, 'rgba(87,242,201,.8)', note.x + 19, note.y + 19, 34, 0.5 + 0.5 * pulse);
+      // lanterns (ports)
+      lanterns.forEach((l, i) => {
+        const cx = l.x + l.w / 2, c = l.port.color;
+        if (l.lit) Draw.glow(ctx, 'rgba(255,200,90,.8)', cx, l.y + 20, 46, 0.7 + 0.3 * pulse);
+        ctx.fillStyle = 'rgba(60,35,20,.3)'; ctx.fillRect(l.x + 4, l.y + l.h - 4, l.w - 8, 6);
+        ctx.fillStyle = '#9c8f84'; ctx.fillRect(l.x + 14, l.y + 34, 16, l.h - 36); ctx.fillRect(l.x + 4, l.y + l.h - 8, l.w - 8, 8);
+        ctx.fillStyle = '#7d7168'; ctx.fillRect(l.x, l.y - 2, l.w, 8);
+        ctx.fillStyle = '#b8ab9e'; ctx.fillRect(l.x + 6, l.y + 6, l.w - 12, 28);
+        ctx.fillStyle = l.lit ? '#ffe7a3' : '#4a3a33'; ctx.fillRect(l.x + 10, l.y + 10, l.w - 20, 20);
+        Draw.label(ctx, l.port.sym, cx, l.y + 20, { size: 16, color: l.lit ? c : '#fff', outline: l.lit ? '#fff' : c, outlineW: 3 });
+        if (!l.lit && readNote && seq[step] === i) Draw.glow(ctx, 'rgba(255,255,255,.5)', cx, l.y + 20, 40, 0.3 + 0.4 * pulse);
+      });
+      // scroll peeking out from behind a crate
+      if (!readNote) Draw.glow(ctx, 'rgba(255,230,90,.8)', note.x + 19, note.y + 19, 34, 0.5 + 0.5 * pulse);
       ctx.save(); ctx.translate(note.x + 19, note.y + 19); ctx.rotate(-0.14);
-      ctx.fillStyle = '#120c1c'; ctx.fillRect(-15, -16, 34, 38);
-      ctx.fillStyle = readNote ? '#c5e478' : '#f8ecd6'; ctx.fillRect(-17, -19, 34, 38);
-      ctx.fillStyle = '#2fb3a0'; ctx.fillRect(-11, -11, 22, 3);
-      ctx.fillStyle = '#4a2c1f'; ctx.fillRect(-11, -4, 17, 3); ctx.fillRect(-11, 3, 20, 3); ctx.fillRect(-11, 10, 12, 3);
+      ctx.fillStyle = PAL.ink; ctx.fillRect(-18, -16, 36, 36);
+      ctx.fillStyle = readNote ? '#c5e478' : '#fde047'; ctx.fillRect(-18, -18, 36, 36);
+      ctx.fillStyle = '#8a5a2b'; ctx.fillRect(-11, -8, 22, 3); ctx.fillRect(-11, -1, 17, 3); ctx.fillRect(-11, 6, 20, 3);
       ctx.restore();
       Draw.pointer(ctx, p.x + p.w / 2, p.y + p.h / 2, 42, { flip: p.flip });
     },

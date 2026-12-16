@@ -11,7 +11,7 @@ A 2D, character-driven web escape room with three linked levels, set in a cozy *
 - which level holds which half of the word
 - a freshly generated maze, with new cookie positions, symbols, visit times and decoys
 - a new cipher shift (1–5), new broken-image positions, and possibly a mirrored website layout
-- a new logic-gate firewall circuit (always exactly one solution), a new server-room layout, a new hiding place for the packet log, and new positions for the fake exits
+- a new lantern order to shut the firewall, a new courtyard layout, a new hiding place for the scroll, and new positions for the fake exits
 
 Knowing the answer from a previous run doesn't help.
 
@@ -19,7 +19,7 @@ Knowing the answer from a previous run doesn't help.
 |---|---|---|---|
 | 🍪 Cache Maze | Top-down maze chase | **Arrange**: put cookies in visit order | Cache, cookies, browsing history, pop-up ads, session restore |
 | 🤖 Broken Website | Platformer | **Decode**: turn letter wheels back by the cipher shift | Broken images, `robots.txt`, DevTools console, 404 pit, scrollbar lift |
-| 🛡 Firewall | Top-down server room | **Logic**: set 4 input bits so the gate circuit outputs 1, then **Combine** both fragments in packet order | Firewall, logic gates, `access.log` packet sequence numbers, address bar, fake ✕ / ← / 🏠 error ports |
+| 🔥 Firewall | Top-down sakura courtyard | **Sequence**: touch 3 lantern "ports" in the right order to shut the firewall, then **Combine** both fragments in the right order | Firewall, ports, address bar, fake ✕ / ← / 🏠 exits, cookie banner, downloads, trash |
 
 ## Playing
 
@@ -67,7 +67,7 @@ css/style.css     styling, responsive/mobile layout, reduced-motion support
 js/main.js        run generator, timer, state, level locks, UI, input, effects, sound, endings
 js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
-js/level3.js      Firewall (server room, logic-gate circuit + combine puzzle, fake exits)
+js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake exits)
 ```
 
 ## Accessibility
@@ -92,6 +92,11 @@ All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canv
 - Emoji are rendered by the player's system font.
 
 ## Process evidence: changes we made and tested
+
+### Change 5: Level 3 made consistent and easier, with clearer guidance
+**Problem:** testers said the dark server-room look didn't match the other levels, the logic-gate circuit was too hard, and it wasn't clear what to do (whether to go to the firewall, and how).
+**Change:** Level 3 is back in the sakura courtyard style. The firewall is now a red flaming fence around the address bar that drops when you touch three stone lanterns ("ports") in the order shown on a hidden 📜 scroll. The objective bar walks through each step (find the scroll → lantern order with live 0/3 progress → "Firewall down, walk into the address bar"). Bumping into the firewall tells you what to do, the next lantern glows, and the hint spells out the whole plan.
+**Re-test:** the end-to-end test checks that a wrong lantern resets the sequence and costs 3 s, that lanterns light in order, and that the firewall drops after three. All 30 checks pass.
 
 ### Change 4: readable fonts + a more logical final level
 **Problem:** testers said the pixel font was hard to read at small sizes, and Level 3 (find a note, click two chips) didn't feel technical or logical enough.

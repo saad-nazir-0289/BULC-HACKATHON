@@ -320,7 +320,7 @@ const Game = {
   storyBeat(n) {
     const lines = {
       1: 'History restored. The cache lets go… a new tab opens.',
-      2: 'Robots outsmarted. Last stop: the firewall.',
+      2: 'Robots outsmarted. Last stop: a 🔥 firewall guards the exit. Find the 📜 scroll to shut it down.',
     };
     FX.burst(W / 2, H / 2, PAL.petal, 60, 400);
     this.openPanel(`Fragment ${n} found!`, `
