@@ -59,6 +59,10 @@ You can also just open `index.html` directly in a browser.
 3. Choose the branch and the `/ (root)` folder, then save.
 4. The game is live at `https://<user>.github.io/<repo>/` within about a minute. No login or payment is needed to play.
 
+## Architecture
+
+![Architecture diagram](docs/architecture.png)
+
 ## Project structure
 
 ```
@@ -68,6 +72,7 @@ js/main.js        run generator, timer, state, level locks, UI, input, effects, 
 js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
 js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake exits)
+docs/             architecture diagram (HTML source + PNG)
 ```
 
 ## Accessibility

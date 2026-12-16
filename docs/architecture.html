@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Escape the Internet: architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=JetBrains+Mono:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#4a2c1f; --soft:#7a5a48; --wood:#5b3426; --paper:#f8ecd6; --pink:#f59bb4; --teal:#2fb3a0; --orange:#f08a3c; --purple:#7c4dcc; --red:#d9483b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1600px; padding: 36px 44px 40px; font-family: Nunito, system-ui, sans-serif; color: var(--ink); background: linear-gradient(#fbd3df, #fbe6cf); }
+  h1 { margin: 0 0 4px; font-size: 40px; font-weight: 900; }
+  h1 span { color: var(--red); }
+  .sub { margin: 0 0 26px; font-size: 19px; color: var(--soft); font-weight: 800; }
+  .row { display: grid; gap: 18px; }
+  .band { border: 4px solid var(--wood); border-radius: 22px; background: rgba(248,236,214,.92); padding: 16px 18px 18px; box-shadow: 0 6px 0 var(--wood); }
+  .band > .tag { display: inline-block; font-size: 15px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: var(--wood); padding: 3px 12px; border-radius: 99px; margin-bottom: 12px; }
+  .box { background: #fff; border: 3px solid var(--wood); border-radius: 14px; padding: 12px 14px; }
+  .box h3 { margin: 0 0 6px; font-size: 20px; font-weight: 900; }
+  .box p { margin: 0; font-size: 15.5px; line-height: 1.4; color: var(--soft); font-weight: 800; }
+  code { font-family: "JetBrains Mono", monospace; font-size: 14px; color: var(--ink); background: #f4e6cf; padding: 1px 5px; border-radius: 5px; }
+  .arrow { text-align: center; font-size: 30px; line-height: 1; margin: 8px 0; color: var(--wood); font-weight: 900; }
+  .arrow small { display: block; font-size: 14px; color: var(--soft); margin-top: 2px; }
+  .c-in .box { border-color: var(--purple); }
+  .c-lv .box { border-color: var(--orange); }
+  .c-out .box { border-color: var(--teal); }
+  .flow { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; font-size: 18px; font-weight: 900; flex-wrap: wrap; }
+  .pill { background: #fff; border: 3px solid var(--wood); border-radius: 99px; padding: 6px 14px; }
+  .pill.win { background: #d8f5ec; border-color: var(--teal); }
+  .side { display: grid; grid-template-columns: 1fr 340px; gap: 22px; align-items: start; }
+  .side .band + .band { margin-top: 18px; }
+  ul { margin: 0; padding-left: 20px; font-size: 15.5px; line-height: 1.55; color: var(--soft); font-weight: 800; }
+  ul b { color: var(--ink); }
+</style>
+</head>
+<body>
+<h1>Escape the <span>Internet</span>: architecture</h1>
+<p class="sub">Static web app · plain HTML / CSS / JavaScript + Canvas · no framework, no build step, no image files</p>
+
+<div class="side">
+<div>
+  <!-- INPUT -->
+  <div class="band c-in">
+    <div class="tag">1 · Player input</div>
+    <div class="row" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="box"><h3>⌨️ Keyboard</h3><p>Arrows / WASD, Space, E, H, N, Esc → <code>KEYMAP</code></p></div>
+      <div class="box"><h3>🕹️ Touch joystick</h3><p>Drag angle → 8 directions (30% dead zone) + E / ⇧ buttons</p></div>
+      <div class="box"><h3>🖱️ Puzzle windows</h3><p>Real HTML buttons: cookie chips, letter wheels, URL chips</p></div>
+    </div>
+  </div>
+  <div class="arrow">▼<small>all feed one shared state: <code>Input.held</code> / <code>Input.pressed</code></small></div>
+
+  <!-- CORE -->
+  <div class="band">
+    <div class="tag">2 · Core engine · js/main.js</div>
+    <div class="row" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="box"><h3>🔁 Game loop</h3><p><code>requestAnimationFrame</code> ~60 fps: <code>update(dt)</code> → <code>draw()</code> → effects → HUD</p></div>
+      <div class="box"><h3>⏱️ Timer &amp; state</h3><p>One 5:00 clock from a stored <code>endTime</code>. <code>Game.live()</code> guards every action; win / timeout / restart</p></div>
+      <div class="box"><h3>🔀 Run generator</h3><p><code>makeRun()</code>: random exit word (never repeated), which level holds which half</p></div>
+      <div class="box"><h3>🪟 UI</h3><p>Tabs &amp; locks, HUD, objective bar, puzzle panels, hints, notes, toasts, endings</p></div>
+      <div class="box"><h3>🎨 Draw + FX</h3><p>Cached layers, glow &amp; text sprites, particles, screen shake</p></div>
+      <div class="box"><h3>🔊 Sound</h3><p>Web Audio synth: no audio files</p></div>
+    </div>
+  </div>
+  <div class="arrow">▼<small>each level implements <code>create() → { update, draw, objective }</code></small></div>
+
+  <!-- LEVELS -->
+  <div class="band c-lv">
+    <div class="tag">3 · Levels</div>
+    <div class="row" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="box"><h3>🍪 Cache Maze · level1.js</h3><p>Generated maze (backtracker + braiding), ads chase you. <b>Arrange</b> cookies in history order</p></div>
+      <div class="box"><h3>🤖 Broken Website · level2.js</h3><p>Platformer, 404 pit. Hidden robots.txt. <b>Decode</b> the shifted word</p></div>
+      <div class="box"><h3>🔥 Firewall · level3.js</h3><p>Courtyard. Scroll → lantern order shuts firewall. <b>Combine</b> both fragments</p></div>
+    </div>
+    <div class="flow">
+      <span class="pill">🍪 Fragment 1</span> + <span class="pill">🤖 Fragment 2</span> ➜ <span class="pill">🌐 tab://exit/ + order from 📜</span> ➜ <span class="pill win">🏁 Escaped · clock stops</span>
+    </div>
+  </div>
+  <div class="arrow">▼</div>
+
+  <!-- OUTPUT -->
+  <div class="band c-out">
+    <div class="tag">4 · What the player sees</div>
+    <div class="row" style="grid-template-columns: repeat(3, 1fr);">
+      <div class="box"><h3>🖼️ Game canvas</h3><p><code>#game</code> 960×540, scaled to fit any screen, DPR capped 1.5×</p></div>
+      <div class="box"><h3>📋 HTML overlay</h3><p>Fake browser chrome, HUD, panels: accessible, <code>aria-live</code> status</p></div>
+      <div class="box"><h3>🌸 Backdrop</h3><p><code>#scene</code>: 320px pixel-art drawn once &amp; upscaled · CSS-animated petals</p></div>
+    </div>
+  </div>
+</div>
+
+<div>
+  <div class="band">
+    <div class="tag">Files</div>
+    <ul>
+      <li><b>index.html</b>: page layout</li>
+      <li><b>css/style.css</b>: theme, mobile layouts</li>
+      <li><b>js/main.js</b>: core engine</li>
+      <li><b>js/level1-3.js</b>: one per level</li>
+      <li><b>private/</b>: solution key (not published)</li>
+    </ul>
+  </div>
+  <div class="band">
+    <div class="tag">Rules enforced</div>
+    <ul>
+      <li><b>Clock</b> starts on Start, runs across all levels</li>
+      <li><b>Late answer</b> can never win (<code>live()</code>)</li>
+      <li><b>Locked</b> levels until solved</li>
+      <li><b>Wrong answer</b>: feedback + time cost, fragments kept</li>
+      <li><b>Restart</b> resets everything + new puzzle</li>
+    </ul>
+  </div>
+  <div class="band">
+    <div class="tag">Ship &amp; test</div>
+    <ul>
+      <li><b>GitHub</b> repo → <b>GitHub Pages</b> (static hosting)</li>
+      <li><b>Playwright</b>: 30 end-to-end checks + 200 random runs</li>
+      <li><b>FPS benchmark</b> at 4× CPU throttle</li>
+      <li><b>Phones</b>: iPhone / Pixel viewports</li>
+    </ul>
+  </div>
+</div>
+</div>
+</body>
+</html>
