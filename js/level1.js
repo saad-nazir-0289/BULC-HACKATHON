@@ -13,8 +13,8 @@ Levels[1] = {
 };
 
 const SYMBOLS = [
-  { s: '▲', c: '#f59e0b' }, { s: '●', c: '#38bdf8' }, { s: '■', c: '#4ade80' },
-  { s: '◆', c: '#f472b6' }, { s: '★', c: '#facc15' }, { s: '✚', c: '#a78bfa' },
+  { s: '▲', c: '#e0701f' }, { s: '●', c: '#2f7fd6' }, { s: '■', c: '#2f9e5a' },
+  { s: '◆', c: '#d6336c' }, { s: '★', c: '#b8860b' }, { s: '✚', c: '#7c4dcc' },
 ];
 
 function genMaze(cols, rows) {
@@ -101,15 +101,17 @@ function createLevel1() {
   const packets = new Set();
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (open(c, r) && !taken.has(c + ',' + r)) packets.add(c + ',' + r);
   Game.stats.packetTotal += packets.size;
+  const packetXY = new Map([...packets].map((k) => { const [c, r] = k.split(',').map(Number); return [k, [OX + c * TS + TS / 2 - 3, r * TS + TS / 2 - 3]]; }));
 
   const p = { x: 1, y: 1, fx: 1, fy: 1, tx: 1, ty: 1, flip: false, trail: [] };
   const enemyCells = shuffle(cells.filter(({ c, r }) => dist[c + ',' + r] >= 8));
-  const ADS = [{ color: '#fb7185', label: 'WIN $$$' }, { color: '#fbbf24', label: 'HOT DEAL' }, { color: '#22d3ee', label: 'FREE VPN' }];
+  const ADS = [{ color: PAL.red, label: 'WIN $$$' }, { color: PAL.orange, label: 'HOT DEAL' }, { color: PAL.teal, label: 'FREE VPN' }];
   const enemies = ADS.slice(0, 3).map((a, i) => {
     const cell = enemyCells[i] || cells[cells.length - 1 - i];
     return { ...a, x: cell.c, y: cell.r, tx: cell.c, ty: cell.r, dx: 0, dy: 0 };
   });
-  let inv = 1.5, seenHistory = false;
+  let inv = 1.5, seenHistory = false, layer = null;
+  const g2 = g;
   let slots = [];
   const collected = [];
   const px = (c) => OX + c * TS + TS / 2, py = (r) => r * TS + TS / 2;
@@ -139,7 +141,7 @@ function createLevel1() {
   }
 
   function openHistory() {
-    if (!seenHistory) { seenHistory = true; Sound.clue(); FX.burst(px(hist.c), py(hist.r), '#a78bfa', 30); }
+    if (!seenHistory) { seenHistory = true; Sound.clue(); FX.burst(px(hist.c), py(hist.r), PAL.petal, 30); }
     Game.addNote(1, 'hist', `📜 ${history.map((k) => `<b style="color:${k.color}">${k.sym}</b> ${k.time}`).join(' · ')}`);
     Game.infoPanel('📜 History', histHtml(), 'OK');
   }
@@ -246,55 +248,54 @@ function createLevel1() {
     },
 
     draw(ctx, t) {
-      Draw.bg(ctx, t, '#070b1f', '#140a2c');
-      // walls with neon edges
-      ctx.save();
-      ctx.shadowColor = '#6366f1'; ctx.shadowBlur = 10;
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-        if (g[r][c] !== 1) continue;
-        const x = OX + c * TS, y = r * TS;
-        ctx.fillStyle = '#151d48';
-        ctx.fillRect(x + 2, y + 2, TS - 4, TS - 4);
-        ctx.strokeStyle = 'rgba(129,140,248,.55)'; ctx.lineWidth = 2;
-        ctx.strokeRect(x + 4, y + 4, TS - 8, TS - 8);
+      if (!layer) {
+        layer = Draw.layer(W, H, (g) => {
+          // sandy garden floor
+          g.fillStyle = PAL.floor; g.fillRect(0, 0, W, H);
+          for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+            if (g2[r][c] === 1) continue;
+            const x = OX + c * TS, y = r * TS;
+            g.fillStyle = (r + c) % 2 ? PAL.floor : PAL.floorDark; g.fillRect(x, y, TS, TS);
+            g.fillStyle = 'rgba(122,90,63,.18)';
+            g.fillRect(x + ((c * 17 + r * 7) % 40) + 6, y + ((c * 11 + r * 13) % 40) + 8, 3, 3);
+            if ((c * 7 + r * 3) % 5 === 0) Draw.petal(g, x + 18 + ((c * 13) % 24), y + 40, 3.5, c + r);
+          }
+          g.fillStyle = '#b8966a'; g.fillRect(0, 0, OX, H); g.fillRect(W - OX, 0, OX, H);
+          for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g2[r][c] === 1) Draw.stone(g, OX + c * TS, r * TS, TS);
+          Draw.overlay(g);
+        });
       }
-      ctx.restore();
-      // packets
-      for (const key of packets) {
-        const [c, r] = key.split(',').map(Number);
-        const s = 4 + Math.sin(t * 5 + c + r) * 1.2;
-        ctx.fillStyle = '#5eead4'; ctx.fillRect(px(c) - s / 2, py(r) - s / 2, s, s);
-      }
-      Draw.station(ctx, px(hist.c) - 24, py(hist.r) - 24, 48, 48, '📜', '', '#a78bfa', t, seenHistory);
-      Draw.station(ctx, px(term.c) - 26, py(term.r) - 26, 52, 52, '⟲', '', '#5eead4', t, Game.solved[0]);
+      ctx.drawImage(layer, 0, 0, W, H);
+      // coins (data packets)
+      ctx.fillStyle = PAL.gold;
+      for (const key of packets) { const q = packetXY.get(key); ctx.fillRect(q[0], q[1], 6, 6); }
+      Draw.station(ctx, px(hist.c) - 22, py(hist.r) - 24, 44, 44, '📜', PAL.purple, t, seenHistory);
+      Draw.station(ctx, px(term.c) - 24, py(term.r) - 25, 48, 48, '⟲', PAL.orange, t, Game.solved[0]);
       // cookies
       for (const k of cookies) {
         if (k.got) continue;
         const cx = px(k.c), cy = py(k.r) + Math.sin(t * 4 + k.c) * 3;
-        Draw.glow(ctx, k.color, 18, () => {
-          ctx.fillStyle = '#c08443'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = k.color; ctx.lineWidth = 3; ctx.stroke();
-        });
+        Draw.glow(ctx, k.color, cx, cy, 34, 0.7);
+        ctx.fillStyle = PAL.ink; ctx.beginPath(); ctx.arc(cx, cy + 2, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d59a5a'; ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = k.color; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = '#6b4220';
-        [[-11, -9], [10, -11], [-7, 11], [12, 7]].forEach(([dx, dy]) => { ctx.beginPath(); ctx.arc(cx + dx, cy + dy, 2.5, 0, Math.PI * 2); ctx.fill(); });
-        Draw.label(ctx, k.letter, cx, cy + 1, { size: 20, weight: 900, color: '#fff' });
-        Draw.label(ctx, k.sym, cx + 17, cy - 17, { size: 15, color: k.color, bg: 'rgba(6,10,22,.9)' });
+        ctx.fillRect(cx - 12, cy - 10, 4, 4); ctx.fillRect(cx + 8, cy - 12, 4, 4); ctx.fillRect(cx - 8, cy + 9, 4, 4); ctx.fillRect(cx + 10, cy + 6, 4, 4);
+        Draw.label(ctx, k.letter, cx, cy + 1, { size: 20, color: '#fff', outline: PAL.ink, outlineW: 4 });
+        Draw.label(ctx, k.sym, cx + 17, cy - 17, { size: 14, color: k.color, bg: PAL.paper, border: PAL.ink });
       }
-      // pop-up ads
+      // pop-up ads: little signboards
       for (const e of enemies) {
         const ex = px(e.x), ey = py(e.y) + Math.sin(t * 6 + e.x) * 2;
-        Draw.glow(ctx, e.color, 16, () => { ctx.fillStyle = '#f8fafc'; Draw.rr(ctx, ex - 25, ey - 20, 50, 40, 5); ctx.fill(); });
-        ctx.fillStyle = e.color; ctx.fillRect(ex - 25, ey - 20, 50, 11);
-        Draw.label(ctx, '✕', ex + 18, ey - 14, { size: 9, color: '#0b1020', weight: 900 });
-        Draw.label(ctx, e.label, ex, ey + 6, { size: 9, color: '#0b1020', weight: 900 });
+        ctx.fillStyle = PAL.ink; Draw.rr(ctx, ex - 27, ey - 19, 54, 42, 6); ctx.fill();
+        ctx.fillStyle = PAL.paper; Draw.rr(ctx, ex - 27, ey - 22, 54, 42, 6); ctx.fill();
+        ctx.fillStyle = e.color; ctx.fillRect(ex - 25, ey - 20, 50, 10);
+        Draw.label(ctx, '✕', ex + 19, ey - 15, { size: 9, color: '#fff' });
+        Draw.label(ctx, e.label, ex, ey + 4, { size: 11, color: PAL.ink });
       }
-      // player + trail
-      p.trail.forEach(([x, y], i) => { ctx.fillStyle = `rgba(94,234,212,${(i / p.trail.length) * 0.25})`; ctx.beginPath(); ctx.arc(px(x), py(y), 4 + i, 0, Math.PI * 2); ctx.fill(); });
+      p.trail.forEach(([x, y], i) => { if (i % 2) Draw.petal(ctx, px(x), py(y) + 10, 2 + i * 0.4, i); });
       Draw.pointer(ctx, px(p.x), py(p.y), 42, { flip: p.flip, blink: inv > 0 && Math.floor(t * 10) % 2 === 0 });
-      // collected strip
-      if (collected.length) {
-        collected.forEach((k, i) => Draw.label(ctx, `${k.sym}${k.letter}`, 50 + i * 44, 20, { size: 13, color: k.color, bg: 'rgba(6,10,22,.9)' }));
-      }
+      collected.forEach((k, i) => Draw.label(ctx, `${k.sym}${k.letter}`, 52 + i * 46, 18, { size: 14, color: PAL.ink, bg: PAL.paper, border: k.color }));
     },
   };
 }

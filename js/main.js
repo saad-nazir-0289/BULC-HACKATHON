@@ -71,6 +71,7 @@ const FX = {
   burst(x, y, color = '#5eead4', n = 18, speed = 220) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random());
+      if (this.parts.length > 220) break;
       this.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.5, max: 1, color, size: 2 + Math.random() * 3 });
     }
   },
@@ -84,15 +85,13 @@ const FX = {
     this.pops = this.pops.filter((p) => p.life > 0);
   },
   draw(ctx) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const p of this.parts) { ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
-    ctx.restore();
+    for (const p of this.parts) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 1.5)); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); }
+    ctx.globalAlpha = 1;
     for (const p of this.pops) {
-      ctx.save(); ctx.globalAlpha = Math.min(1, p.life);
-      Draw.label(ctx, p.text, p.x, p.y, { size: 22, weight: 900, color: p.color, glow: p.color });
-      ctx.restore();
+      ctx.globalAlpha = Math.min(1, p.life);
+      Draw.label(ctx, p.text, p.x, p.y, { size: 24, color: p.color, outline: '#fff', outlineW: 5 });
     }
+    ctx.globalAlpha = 1;
   },
 };
 
@@ -183,7 +182,7 @@ const Game = {
   penalize(sec, msg, x = W / 2, y = 80) {
     if (!this.live()) return;
     this.endTime -= sec * 1000;
-    FX.pop(x, y, `−${sec}s`, '#fb7185'); FX.kick(12); Sound.bad();
+    FX.pop(x, y, `−${sec}s`, PAL.red); FX.kick(12); Sound.bad();
     if (msg) UI.toast(msg, 'bad');
     const t = $('#timer'); t.classList.remove('hit'); void t.offsetWidth; t.classList.add('hit');
     this.live();
@@ -282,7 +281,7 @@ const Game = {
       1: 'History restored. The cache lets go… a new tab opens.',
       2: 'Robots outsmarted. The address bar wakes up.',
     };
-    FX.burst(W / 2, H / 2, '#a78bfa', 60, 400);
+    FX.burst(W / 2, H / 2, PAL.petal, 60, 400);
     this.openPanel(`Fragment ${n} found!`, `
       <div class="big-frag"><span>${Levels[n].icon}</span>${esc(this.fragments[n - 1])}</div>
       <p class="center">${lines[n]}</p>
@@ -399,85 +398,196 @@ const UI = {
   },
 };
 
-/* ---------- Drawing helpers ---------- */
+/* ---------- Drawing helpers (sakura pixel theme) ----------
+ * Performance rules: no shadowBlur per frame; static scenery is drawn once into cached
+ * offscreen layers; glows are pre-rendered sprites. */
+const FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+const PAL = {
+  ink: '#4a2c1f', wood: '#8a5a3c', woodDark: '#5b3426', woodLight: '#b9825a',
+  paper: '#f8ecd6', paperEdge: '#e2c9a0', stoneTop: '#f3e6cc', stoneSide: '#c09468', stoneDark: '#5e3f2b',
+  floor: '#b98f62', floorDark: '#b0865a', orange: '#f08a3c', red: '#d9483b', pink: '#f7a8c0', petal: '#ffc6d9',
+  teal: '#2fb3a0', gold: '#f5c542', purple: '#8b5cf6',
+};
 const Draw = {
+  dpr: 1,
   rr(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
     ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   },
-  glow(ctx, color, blur, fn) { ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = blur; fn(); ctx.restore(); },
-  /** Animated neon background. */
-  bg(ctx, t, c1 = '#0a0f26', c2 = '#120a2a') {
-    const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, c1); g.addColorStop(1, c2);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = 'rgba(94,234,212,.05)'; ctx.lineWidth = 1;
-    const off = (t * 20) % 40;
-    for (let x = -40 + off; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-    for (let y = -40 + off; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  /** Render fn into an offscreen canvas of size w x h (logical px), once. */
+  layer(w, h, fn) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(w * this.dpr); c.height = Math.ceil(h * this.dpr);
+    const x = c.getContext('2d');
+    x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    fn(x);
+    return c;
   },
-  /** CRT scanlines + vignette on top. */
+  blit(ctx, layer, x = 0, y = 0, w, h) { ctx.drawImage(layer, x, y, w || layer.width / this.dpr, h || layer.height / this.dpr); },
+  _glows: {},
+  /** Cached radial glow sprite. */
+  glow(ctx, color, x, y, r, alpha = 1) {
+    const key = color + r;
+    let s = this._glows[key];
+    if (!s) {
+      s = this._glows[key] = this.layer(r * 2, r * 2, (g) => {
+        const grd = g.createRadialGradient(r, r, 0, r, r, r);
+        grd.addColorStop(0, color); grd.addColorStop(1, 'rgba(0,0,0,0)');
+        g.fillStyle = grd; g.fillRect(0, 0, r * 2, r * 2);
+      });
+    }
+    ctx.globalAlpha = alpha; ctx.drawImage(s, x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+  },
+  _vignette: null,
   overlay(ctx) {
-    ctx.fillStyle = 'rgba(0,0,0,.08)';
-    for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
-    const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, H * 0.95);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)');
-    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+    if (!this._vignette) {
+      this._vignette = this.layer(W, H, (g) => {
+        const v = g.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.95);
+        v.addColorStop(0, 'rgba(60,20,30,0)'); v.addColorStop(1, 'rgba(60,20,30,.35)');
+        g.fillStyle = v; g.fillRect(0, 0, W, H);
+      });
+    }
+    ctx.drawImage(this._vignette, 0, 0, W, H);
   },
-  /** Pointer: the player, a cursor with a face and a glow. (x, y) is the centre. */
+  /** Pixel-ish text with optional outline/background. Rendered once into a cached sprite, then blitted. */
+  _txt: new Map(),
+  label(ctx, text, x, y, opts = {}) {
+    const key = text + '|' + (opts.size || 14) + (opts.weight || 700) + (opts.mono ? 'm' : '') + (opts.color || '') + (opts.bg || '') + (opts.border || '') + (opts.outline || '') + (opts.outlineW || '');
+    let spr = this._txt.get(key);
+    if (!spr) {
+      const size = opts.size || 14;
+      const font = `${opts.weight || 700} ${size}px ${opts.mono ? 'ui-monospace, Menlo, Consolas, monospace' : FONT}`;
+      const m = document.createElement('canvas').getContext('2d');
+      m.font = font;
+      const tw = Math.ceil(m.measureText(text).width);
+      const pad = Math.ceil((opts.outlineW || 0) + (opts.bg ? 9 : 2));
+      const w = tw + pad * 2, h = Math.ceil(size * 1.8 + (opts.bg ? 4 : 0));
+      const c = this.layer(w, h, (g) => {
+        g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle';
+        if (opts.bg) {
+          g.fillStyle = opts.bg; Draw.rr(g, 2, h / 2 - size * 0.85, w - 4, size * 1.7, 6); g.fill();
+          if (opts.border) { g.strokeStyle = opts.border; g.lineWidth = 2; g.stroke(); }
+        }
+        if (opts.outline) { g.lineWidth = opts.outlineW || 3; g.strokeStyle = opts.outline; g.lineJoin = 'round'; g.strokeText(text, w / 2, h / 2); }
+        g.fillStyle = opts.color || PAL.ink; g.fillText(text, w / 2, h / 2);
+      });
+      spr = { c, w, h, pad };
+      if (this._txt.size > 400) this._txt.delete(this._txt.keys().next().value);
+      this._txt.set(key, spr);
+    }
+    const left = opts.align === 'left' ? x - spr.pad : x - spr.w / 2;
+    ctx.drawImage(spr.c, Math.round(left), Math.round(y - spr.h / 2), spr.w, spr.h);
+  },
+  /** Wooden signboard / station with an icon. */
+  station(ctx, x, y, w, h, icon, color, t, done) {
+    Draw.glow(ctx, done ? 'rgba(47,179,160,.55)' : 'rgba(255,190,90,.6)', x + w / 2, y + h / 2, w, 0.6 + 0.4 * Math.sin(t * 4));
+    ctx.fillStyle = PAL.woodDark; Draw.rr(ctx, x, y + 4, w, h, 9); ctx.fill();
+    ctx.fillStyle = PAL.paper; Draw.rr(ctx, x, y, w, h, 9); ctx.fill();
+    ctx.strokeStyle = done ? PAL.teal : color; ctx.lineWidth = 3; ctx.stroke();
+    Draw.label(ctx, done ? '✓' : icon, x + w / 2, y + h / 2 + 1, { size: Math.min(26, h * 0.55), color: done ? PAL.teal : color });
+  },
+  /** Stone block (top + front face), used for maze walls. */
+  stone(ctx, x, y, s) {
+    ctx.fillStyle = 'rgba(60,35,20,.35)'; ctx.fillRect(x + 2, y + 6, s - 2, s - 4);
+    ctx.fillStyle = PAL.stoneDark; ctx.fillRect(x + 1, y + 1, s - 2, s - 2);
+    ctx.fillStyle = PAL.stoneSide; ctx.fillRect(x + 3, y + s - 16, s - 6, 13);
+    ctx.fillStyle = PAL.stoneTop; ctx.fillRect(x + 3, y + 3, s - 6, s - 19);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x + 3, y + 3, s - 6, 3);
+    ctx.fillStyle = 'rgba(122,90,63,.35)'; ctx.fillRect(x + 8, y + 14, 10, 2); ctx.fillRect(x + s - 22, y + 24, 12, 2);
+  },
+  petal(ctx, x, y, r = 4, rot = 0) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = PAL.petal; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f48fb1'; ctx.fillRect(-r * 0.6, -0.5, r * 0.6, 1);
+    ctx.restore();
+  },
+  /** Sakura tree (pixel-ish blobs). */
+  tree(ctx, x, y, s) {
+    ctx.fillStyle = '#5b3426';
+    ctx.fillRect(x - s * 0.06, y - s * 0.55, s * 0.12, s * 0.55);
+    ctx.fillRect(x - s * 0.25, y - s * 0.5, s * 0.25, s * 0.06);
+    const blobs = [[0, -0.75, 0.32], [-0.3, -0.6, 0.24], [0.3, -0.62, 0.26], [-0.15, -0.95, 0.22], [0.2, -0.92, 0.2]];
+    for (const [bx, by, br] of blobs) { ctx.fillStyle = '#f48fb1'; ctx.beginPath(); ctx.arc(x + bx * s, y + by * s, br * s, 0, Math.PI * 2); ctx.fill(); }
+    for (const [bx, by, br] of blobs) { ctx.fillStyle = '#ffc6d9'; ctx.beginPath(); ctx.arc(x + bx * s - br * s * 0.25, y + by * s - br * s * 0.25, br * s * 0.6, 0, Math.PI * 2); ctx.fill(); }
+  },
+  torii(ctx, x, y, w, h, color = PAL.red) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x + w * 0.15, y + h * 0.18, w * 0.1, h * 0.82);
+    ctx.fillRect(x + w * 0.75, y + h * 0.18, w * 0.1, h * 0.82);
+    ctx.fillRect(x, y, w, h * 0.12);
+    ctx.fillRect(x + w * 0.08, y + h * 0.3, w * 0.84, h * 0.08);
+    ctx.fillStyle = '#2b1a14'; ctx.fillRect(x - w * 0.04, y - h * 0.05, w * 1.08, h * 0.07);
+  },
+  pagoda(ctx, x, y, w, h, color = '#7a3b3b') {
+    const tiers = 4;
+    for (let i = 0; i < tiers; i++) {
+      const tw = w * (1 - i * 0.18), ty = y + h - (i + 1) * (h / tiers);
+      ctx.fillStyle = '#3d2420'; ctx.fillRect(x + (w - tw) / 2 - 6, ty + h / tiers - 10, tw + 12, 8);
+      ctx.fillStyle = color; ctx.fillRect(x + (w - tw * 0.7) / 2, ty, tw * 0.7, h / tiers - 10);
+      ctx.fillStyle = '#ffcf7a'; ctx.fillRect(x + w / 2 - 4, ty + 8, 8, 10);
+    }
+    ctx.fillStyle = '#3d2420'; ctx.fillRect(x + w / 2 - 2, y - 18, 4, 20);
+  },
+  lantern(ctx, x, y, s) {
+    Draw.glow(ctx, 'rgba(255,170,70,.55)', x, y, s * 1.6);
+    ctx.fillStyle = '#3d2420'; ctx.fillRect(x - s * 0.5, y - s * 0.8, s, s * 0.15); ctx.fillRect(x - s * 0.1, y + s * 0.5, s * 0.2, s * 0.9);
+    ctx.fillStyle = '#ffb347'; ctx.fillRect(x - s * 0.35, y - s * 0.65, s * 0.7, s * 1.1);
+    ctx.fillStyle = '#3d2420'; ctx.fillRect(x - s * 0.35, y - s * 0.2, s * 0.7, s * 0.06);
+  },
+  /** Sunset sky with mountains, pagoda, torii and trees (for cached backgrounds). */
+  sky(ctx, w, h, opts = {}) {
+    const g = ctx.createLinearGradient(0, 0, 0, h);
+    g.addColorStop(0, '#f59bb4'); g.addColorStop(0.55, '#f8c2a2'); g.addColorStop(1, '#fbe0bd');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    Draw.glow(ctx, 'rgba(255,240,200,.9)', w * 0.5, h * 0.55, h * 0.35);
+    ctx.fillStyle = '#e59ab0';
+    ctx.beginPath(); ctx.moveTo(0, h * 0.7);
+    for (let i = 0; i <= 10; i++) ctx.lineTo((w / 10) * i, h * (0.55 + ((i * 37) % 9) / 60));
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+    ctx.fillStyle = '#d987a2';
+    ctx.beginPath(); ctx.moveTo(0, h * 0.8);
+    for (let i = 0; i <= 8; i++) ctx.lineTo((w / 8) * i, h * (0.68 + ((i * 53) % 7) / 50));
+    ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.fill();
+    if (opts.scenery !== false) {
+      Draw.torii(ctx, w * 0.04, h * 0.42, w * 0.14, h * 0.4);
+      Draw.pagoda(ctx, w * 0.82, h * 0.3, w * 0.13, h * 0.5);
+      Draw.tree(ctx, w * 0.1, h * 0.98, h * 0.55);
+      Draw.tree(ctx, w * 0.93, h * 0.98, h * 0.5);
+    }
+  },
+  /** Pointer: the player, a white cursor with a face. (x, y) is the centre. */
   pointer(ctx, x, y, size, opts = {}) {
+    Draw.glow(ctx, 'rgba(255,255,255,.65)', x, y, size * 0.75);
     const s = size / 40;
     ctx.save();
     ctx.translate(x, y);
     if (opts.flip) ctx.scale(-1, 1);
     ctx.scale(s, s); ctx.translate(-14, -20);
     if (opts.blink) ctx.globalAlpha = 0.35;
-    ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 18;
     ctx.beginPath();
     ctx.moveTo(0, 0); ctx.lineTo(0, 34); ctx.lineTo(9, 26); ctx.lineTo(15, 40); ctx.lineTo(21, 37); ctx.lineTo(15, 24); ctx.lineTo(27, 24); ctx.closePath();
-    ctx.fillStyle = '#f8fafc'; ctx.fill();
-    ctx.shadowBlur = 0; ctx.strokeStyle = '#0b1020'; ctx.lineWidth = 2.5; ctx.stroke();
-    ctx.fillStyle = '#0b1020';
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.strokeStyle = PAL.ink; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = PAL.ink;
     const blinkEye = (performance.now() / 1000) % 3.2 < 0.12;
     if (blinkEye) { ctx.fillRect(4, 15, 5, 1.6); ctx.fillRect(10, 17, 5, 1.6); }
-    else { ctx.beginPath(); ctx.arc(6, 15, 2.2, 0, Math.PI * 2); ctx.arc(12, 17, 2.2, 0, Math.PI * 2); ctx.fill(); }
+    else { ctx.fillRect(4.5, 13, 3, 4); ctx.fillRect(10.5, 15, 3, 4); }
+    ctx.fillStyle = '#f48fb1'; ctx.fillRect(3, 19, 3, 2); ctx.fillRect(13, 21, 3, 2);
     ctx.restore();
-  },
-  label(ctx, text, x, y, opts = {}) {
-    ctx.save();
-    const size = opts.size || 14;
-    ctx.font = `${opts.weight || 700} ${size}px ${opts.mono ? 'ui-monospace, Menlo, Consolas, monospace' : 'system-ui, sans-serif'}`;
-    ctx.textAlign = opts.align || 'center'; ctx.textBaseline = 'middle';
-    if (opts.bg) {
-      const w = ctx.measureText(text).width + 14;
-      ctx.fillStyle = opts.bg;
-      const left = opts.align === 'left' ? x - 7 : x - w / 2;
-      Draw.rr(ctx, left, y - size * 0.85, w, size * 1.7, 7); ctx.fill();
-    }
-    if (opts.glow) { ctx.shadowColor = opts.glow; ctx.shadowBlur = 12; }
-    ctx.fillStyle = opts.color || '#e8ecf8';
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  },
-  /** Glowing interactable pad with an icon and a tiny caption. */
-  station(ctx, x, y, w, h, icon, caption, color, t, done) {
-    const pulse = 0.6 + 0.4 * Math.sin(t * 4);
-    Draw.glow(ctx, color, done ? 6 : 22 * pulse, () => {
-      ctx.fillStyle = 'rgba(10,16,36,.92)';
-      Draw.rr(ctx, x, y, w, h, 10); ctx.fill();
-      ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.stroke();
-    });
-    Draw.label(ctx, done ? '✓' : icon, x + w / 2, y + h / 2 - 6, { size: 24, color });
-    if (caption) Draw.label(ctx, caption, x + w / 2, y + h - 10, { size: 10, color, weight: 800 });
   },
 };
 
 /* ---------- Boot ---------- */
 function boot() {
   const canvas = $('#game'), ctx = canvas.getContext('2d');
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  // Cap resolution: the canvas is redrawn every frame, so 1.5x is plenty and much cheaper than 2-3x.
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  Draw.dpr = dpr;
   canvas.width = W * dpr; canvas.height = H * dpr;
+  drawScene();
+  window.addEventListener('resize', () => { clearTimeout(drawScene.t); drawScene.t = setTimeout(drawScene, 200); });
+  spawnPetals();
 
   $('#startBtn').addEventListener('click', () => Game.start());
   $('#restartBtn').addEventListener('click', () => Game.restart());
@@ -544,8 +654,6 @@ function boot() {
     if (FX.shake > 0) ctx.translate((Math.random() - 0.5) * FX.shake, (Math.random() - 0.5) * FX.shake);
     if (inst) inst.draw(ctx, t / 1000); else drawIdle(ctx, t / 1000);
     FX.draw(ctx);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    Draw.overlay(ctx);
     UI.renderTimer(false);
     if ((objTimer += dt) > 0.2) { objTimer = 0; UI.renderObjective(); }
     requestAnimationFrame(frame);
@@ -554,11 +662,50 @@ function boot() {
   setInterval(() => { Game.live(); UI.renderTimer(false); }, 250);
 }
 
+let idleLayer = null;
 function drawIdle(ctx, t) {
-  Draw.bg(ctx, t);
-  Draw.label(ctx, 'tab://new-tab', W / 2, H / 2 - 80, { size: 24, color: '#5eead4', mono: true, glow: '#5eead4' });
+  if (!idleLayer) idleLayer = Draw.layer(W, H, (g) => { Draw.sky(g, W, H); Draw.overlay(g); });
+  ctx.drawImage(idleLayer, 0, 0, W, H);
+  Draw.label(ctx, 'tab://new-tab', W / 2, H / 2 - 90, { size: 26, color: '#fff', outline: PAL.ink, outlineW: 5 });
   Draw.pointer(ctx, W / 2, H / 2 + Math.sin(t * 2) * 10, 90);
-  Draw.label(ctx, 'THIS TAB WILL NOT CLOSE', W / 2, H / 2 + 100, { size: 20, color: '#a78bfa', glow: '#a78bfa', weight: 900 });
+  Draw.label(ctx, 'THIS TAB WILL NOT CLOSE', W / 2, H / 2 + 100, { size: 26, color: PAL.paper, outline: PAL.ink, outlineW: 6 });
 }
 
-window.addEventListener('load', boot);
+/** Page backdrop: a pixel-art sakura sunset drawn once at low resolution and upscaled. */
+function drawScene() {
+  const c = $('#scene');
+  if (!c) return;
+  const w = 320, h = Math.max(160, Math.round((320 * innerHeight) / Math.max(1, innerWidth)));
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  Draw.sky(g, w, h, { scenery: false });
+  const base = h * 0.92, s = Math.min(h * 0.42, 90);
+  Draw.tree(g, w * 0.02, base + 4, s * 1.1);
+  Draw.torii(g, w * 0.07, base - s * 0.8, s * 0.7, s * 0.8);
+  Draw.lantern(g, w * 0.2, base - 8, 6);
+  Draw.pagoda(g, w * 0.8, base - s * 1.1, s * 0.45, s * 1.1);
+  Draw.tree(g, w * 0.97, base + 4, s);
+  Draw.lantern(g, w * 0.76, base - 8, 6);
+  g.fillStyle = '#c98aa0'; g.fillRect(0, base, w, h - base);
+  g.fillStyle = '#b97a8a'; for (let x = 0; x < w; x += 12) g.fillRect(x, base + 4 + ((x / 12) % 2) * 3, 8, 2);
+}
+
+/** A few CSS-animated petals (GPU transforms only, cheap). */
+function spawnPetals() {
+  const box = $('#petals');
+  if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (let i = 0; i < 14; i++) {
+    const p = document.createElement('i');
+    p.style.left = Math.random() * 100 + 'vw';
+    p.style.animationDuration = 9 + Math.random() * 9 + 's';
+    p.style.animationDelay = -Math.random() * 18 + 's';
+    p.style.transform = `scale(${0.6 + Math.random() * 0.8})`;
+    box.appendChild(p);
+  }
+}
+
+window.addEventListener('load', () => {
+  // wait for the pixel font so cached layers use it (resolves immediately if it can't load)
+  const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  Promise.race([ready, new Promise((r) => setTimeout(r, 1500))]).then(boot);
+});

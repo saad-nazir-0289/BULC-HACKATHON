@@ -4,7 +4,7 @@ BULCATHON 2026 · Vibe Coding / Web Development
 
 > **The last tab will not close.** You are **Pointer**, the last cursor trapped in a browser where every exit leads back to the same page. You have **5 minutes** to recover two fragments from two broken tabs and use **both** in the address bar to escape.
 
-A 2D, character-driven web escape room with three linked levels. Each level is a different mini-game built from familiar web elements, with minimal text: icons, neon visuals, particles and sound.
+A 2D, character-driven web escape room with three linked levels, set in a cozy **sakura pixel-art** world: a pink sunset, torii gates, a pagoda, lanterns and falling petals. Each level is a different mini-game built from familiar web elements, with minimal text: icons, wood-and-parchment UI, particles and sound.
 
 **🔀 Every run is different.** Each Start randomly picks:
 - the exit word (LOGOUT, SIGNOFF, SHUTDOWN, BAILOUT, ESCAPE, LOGOFF; never the same twice in a row)
@@ -85,9 +85,25 @@ js/level3.js      Address Bar (room + combine puzzle, fake exits)
 
 ## Credits
 
-All art is drawn in code on the HTML canvas, and all story and puzzles are original. No external images, fonts, sounds or libraries are used: sound effects are synthesised live with the Web Audio API. Emoji are rendered by the player's system font.
+All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and all story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
+
+- Font: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) by Stefie Justprince, SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
+- Emoji are rendered by the player's system font. Emoji are rendered by the player's system font.
 
 ## Process evidence: changes we made and tested
+
+### Change 3: fixed lag + sakura pixel-art redesign
+**Problem:** the live game lagged. Profiling showed a full-screen scanline/vignette pass taking about 8 ms every frame, plus dozens of `shadowBlur` glows redrawn 60 times a second.
+**Change:** static scenery (maze walls, sky, platforms, room) is drawn once into cached offscreen layers; glows are pre-rendered sprites; text labels are cached as sprites; the scanlines are gone; the render resolution is capped at 1.5×; and the overlay background blur was removed. At the same time the look was rebuilt as a sakura pixel-art world, with a pixel font and wood/parchment UI.
+**Re-test (4× CPU throttling in Chromium, 2× display):**
+
+| Level | Before | After |
+|---|---|---|
+| Cache Maze | 9 fps (worst frame 150 ms) | ~46 fps (worst 34 ms) |
+| Broken Website | 14 fps (worst 100 ms) | ~45 fps (worst 33 ms) |
+| Address Bar | 14 fps (worst 117 ms) | ~58 fps (worst 50 ms) |
+
+The full end-to-end test still passes.
 
 ### Change 2: less text, better visuals, and a randomised puzzle every run
 **Feedback from playtesting:** there was too much text, it wasn't visually exciting, and once you'd solved it you could solve it again instantly because nothing changed.

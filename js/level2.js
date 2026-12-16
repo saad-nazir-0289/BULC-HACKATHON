@@ -55,7 +55,21 @@ function createLevel2() {
   const START = { x: mirror ? W - 146 : 120, y: 440 };
   const pit = { x: mirror ? W - 520 : 380, w: 140 };
   const p = { x: START.x, y: START.y, w: 26, h: 36, vx: 0, vy: 0, onGround: false, carry: null, flip: mirror };
-  let readRobots = false, over = new Set();
+  let readRobots = false, over = new Set(), layer = null;
+  function plank(g, pl) {
+    if (pl.ground) {
+      g.fillStyle = '#7a5a3f'; g.fillRect(pl.x, pl.y, pl.w, pl.h);
+      g.fillStyle = '#9c7a52'; g.fillRect(pl.x, pl.y, pl.w, 8);
+      g.fillStyle = '#f48fb1'; for (let x = pl.x + 6; x < pl.x + pl.w; x += 22) g.fillRect(x, pl.y - 3, 8, 4);
+      Draw.label(g, pl.label, pl.x + pl.w / 2, pl.y + 24, { size: 12, color: PAL.paper });
+      return;
+    }
+    g.fillStyle = PAL.woodDark; Draw.rr(g, pl.x, pl.y + 4, pl.w, pl.h, 6); g.fill();
+    g.fillStyle = pl.move ? '#c98a5a' : PAL.woodLight; Draw.rr(g, pl.x, pl.y, pl.w, pl.h, 6); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(pl.x + 4, pl.y + 2, pl.w - 8, 3);
+    g.fillStyle = PAL.woodDark; g.fillRect(pl.x + 6, pl.y + pl.h / 2, 3, 3); g.fillRect(pl.x + pl.w - 9, pl.y + pl.h / 2, 3, 3);
+    Draw.label(g, pl.label, pl.x + pl.w / 2, pl.y + pl.h / 2 + 1, { size: 12, color: PAL.paper, outline: PAL.woodDark, outlineW: 3 });
+  }
   const wheels = enc.slice();
   const ex = pick(A.split('').filter((c) => !word.includes(c)));
 
@@ -66,7 +80,7 @@ function createLevel2() {
   }
 
   function openRobots() {
-    if (!readRobots) { readRobots = true; Sound.clue(); FX.burst(robots.x + 29, robots.y + 30, '#a78bfa', 30); }
+    if (!readRobots) { readRobots = true; Sound.clue(); FX.burst(robots.x + 29, robots.y + 30, PAL.petal, 30); }
     Game.addNote(2, 'robots', `🤖 ◀ ${K} &nbsp; (${shiftL(ex, K)} ➜ ${ex})`);
     Game.infoPanel('🤖 robots.txt', ruleHtml(), 'OK');
   }
@@ -75,8 +89,8 @@ function createLevel2() {
     if (img.found) return;
     img.found = true;
     Sound.pickup();
-    FX.burst(img.x + 24, img.y + 20, '#c4b5fd', 24);
-    FX.pop(img.x + 24, img.y - 20, `#${img.part} ${img.letter}`, '#c4b5fd');
+    FX.burst(img.x + 24, img.y + 20, PAL.petal, 24);
+    FX.pop(img.x + 24, img.y - 40, `#${img.part} ${img.letter}`, PAL.purple);
     Game.addNote(2, 'img' + img.part, `🖼 #${img.part} = <b class="mono">${img.letter}</b>`);
   }
 
@@ -114,7 +128,7 @@ function createLevel2() {
 
   function submit(body) {
     if (!Game.live()) return;
-    if (wheels.join('') === word) { FX.burst(W / 2, H / 2, '#5eead4', 50, 380); if (Game.solve(2, word)) Game.storyBeat(2); return; }
+    if (wheels.join('') === word) { FX.burst(W / 2, H / 2, PAL.petal, 50, 380); if (Game.solve(2, word)) Game.storyBeat(2); return; }
     const msg = wheels.join('') === enc.join('') ? 'Still encoded. Turn the wheels' : 'Not readable yet';
     Game.wrong();
     if (Game.live()) renderConsole(body, `${msg} (−${WRONG_PENALTY}s)`, 'bad');
@@ -152,7 +166,7 @@ function createLevel2() {
         for (const pl of plats) {
           if (p.x + p.w > pl.x + 2 && p.x < pl.x + pl.w - 2 && prevBottom <= pl.y + 1 && p.y + p.h >= pl.y) {
             p.y = pl.y - p.h; p.vy = 0; p.onGround = true; p.carry = pl.move ? pl : null;
-            if (!wasGround) FX.burst(p.x + 13, p.y + p.h, '#5eead4', 6, 80);
+            if (!wasGround) FX.burst(p.x + 13, p.y + p.h, '#fff', 5, 70);
             break;
           }
         }
@@ -173,42 +187,38 @@ function createLevel2() {
     },
 
     draw(ctx, t) {
-      Draw.bg(ctx, t, '#0a0f2a', '#1a0b2e');
-      // header of the "broken site"
-      ctx.fillStyle = 'rgba(16,24,58,.9)'; ctx.fillRect(0, 0, W, 40);
-      Draw.label(ctx, '🚧 my homepage 🚧', W / 2, 20, { size: 15, color: '#fbbf24', glow: '#fbbf24' });
-      // glitch bars
-      for (let i = 0; i < 3; i++) {
-        const y = (t * 60 + i * 180) % H;
-        ctx.fillStyle = 'rgba(167,139,250,.05)'; ctx.fillRect(0, y, W, 6);
-      }
-      // 404 pit
-      ctx.fillStyle = '#020309'; ctx.fillRect(pit.x, 500, pit.w, 40);
-      Draw.label(ctx, '404', pit.x + pit.w / 2, 518, { size: 22, color: '#fb7185', weight: 900, glow: '#fb7185' });
-      for (const pl of plats) {
-        const color = pl.move ? '#a78bfa' : '#5eead4';
-        Draw.glow(ctx, color, pl.ground ? 0 : 10, () => {
-          ctx.fillStyle = pl.ground ? '#141c40' : pl.move ? '#3b2f6b' : '#1f2a5c';
-          Draw.rr(ctx, pl.x, pl.y, pl.w, pl.h, pl.ground ? 0 : 7); ctx.fill();
-          ctx.strokeStyle = color; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.5; ctx.stroke();
+      if (!layer) {
+        layer = Draw.layer(W, H, (g) => {
+          Draw.sky(g, W, H);
+          // a broken "web page" banner hanging in the sky
+          g.fillStyle = PAL.woodDark; g.fillRect(0, 0, W, 40);
+          g.fillStyle = PAL.paper; g.fillRect(0, 0, W, 36);
+          Draw.label(g, '🚧 my homepage · under construction 🚧', W / 2, 18, { size: 17, color: PAL.ink });
+          // 404 chasm
+          g.fillStyle = '#3b1f2b'; g.fillRect(pit.x, 500, pit.w, 40);
+          g.fillStyle = '#24121a'; g.fillRect(pit.x + 10, 510, pit.w - 20, 30);
+          Draw.label(g, '404', pit.x + pit.w / 2, 520, { size: 24, color: '#ff8a8a', outline: '#24121a', outlineW: 4 });
+          for (const pl of plats) if (!pl.move) plank(g, pl);
+          Draw.overlay(g);
         });
-        Draw.label(ctx, pl.label, pl.x + pl.w / 2, pl.y + Math.min(pl.h, 20) / 2 + (pl.ground ? 2 : 0), { size: 11, color: '#c7d2fe' });
       }
+      ctx.drawImage(layer, 0, 0, W, H);
+      plank(ctx, lift);
       for (const img of images) {
-        const bob = img.found ? 0 : Math.sin(t * 4 + img.part) * 2;
-        Draw.glow(ctx, img.found ? '#a78bfa' : '#f472b6', img.found ? 8 : 18, () => {
-          ctx.fillStyle = '#e5e7eb'; ctx.fillRect(img.x, img.y + bob, img.w, img.h);
-        });
-        ctx.fillStyle = '#64748b';
-        ctx.beginPath(); ctx.moveTo(img.x + 6, img.y + bob + img.h - 6); ctx.lineTo(img.x + 18, img.y + bob + 16); ctx.lineTo(img.x + 28, img.y + bob + 26);
-        ctx.lineTo(img.x + 34, img.y + bob + 20); ctx.lineTo(img.x + img.w - 6, img.y + bob + img.h - 6); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#fb7185'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(img.x + 30, img.y + bob); ctx.lineTo(img.x + 22, img.y + bob + 14); ctx.lineTo(img.x + 32, img.y + bob + 22); ctx.stroke();
-        if (img.found) Draw.label(ctx, `#${img.part} ${img.letter}`, img.x + 24, img.y - 14, { size: 15, color: '#c4b5fd', bg: 'rgba(6,10,22,.92)', mono: true });
-        else Draw.label(ctx, '?', img.x + 24, img.y - 12 + bob, { size: 18, color: '#f472b6', weight: 900, glow: '#f472b6' });
+        const bob = img.found ? 0 : Math.sin(t * 4 + img.part) * 2, y = img.y + bob;
+        if (!img.found) Draw.glow(ctx, 'rgba(255,120,170,.7)', img.x + 24, y + 20, 40, 0.6 + 0.4 * Math.sin(t * 5));
+        ctx.fillStyle = PAL.woodDark; ctx.fillRect(img.x - 4, y - 4, img.w + 8, img.h + 8);
+        ctx.fillStyle = PAL.paper; ctx.fillRect(img.x, y, img.w, img.h);
+        ctx.fillStyle = '#9fb7c9';
+        ctx.beginPath(); ctx.moveTo(img.x + 6, y + img.h - 6); ctx.lineTo(img.x + 18, y + 16); ctx.lineTo(img.x + 28, y + 26);
+        ctx.lineTo(img.x + 34, y + 20); ctx.lineTo(img.x + img.w - 6, y + img.h - 6); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = PAL.red; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(img.x + 30, y); ctx.lineTo(img.x + 22, y + 14); ctx.lineTo(img.x + 32, y + 22); ctx.stroke();
+        if (img.found) Draw.label(ctx, `#${img.part} ${img.letter}`, img.x + 24, img.y - 16, { size: 16, color: PAL.ink, bg: PAL.paper, border: PAL.purple });
+        else Draw.label(ctx, '?', img.x + 24, y - 14, { size: 22, color: '#fff', outline: PAL.red, outlineW: 5 });
       }
-      Draw.station(ctx, robots.x, robots.y, robots.w, robots.h, '🤖', 'robots', '#a78bfa', t, false);
-      Draw.station(ctx, consoleBox.x, consoleBox.y, consoleBox.w, consoleBox.h, '>_', 'console', '#5eead4', t, Game.solved[1]);
+      Draw.station(ctx, robots.x, robots.y, robots.w, robots.h, '🤖', PAL.purple, t, false);
+      Draw.station(ctx, consoleBox.x, consoleBox.y, consoleBox.w, consoleBox.h, '>_', PAL.orange, t, Game.solved[1]);
       Draw.pointer(ctx, p.x + p.w / 2, p.y + p.h / 2, 42, { flip: p.flip });
     },
   };
