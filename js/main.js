@@ -279,7 +279,7 @@ const Game = {
   storyBeat(n) {
     const lines = {
       1: 'History restored. The cache lets go… a new tab opens.',
-      2: 'Robots outsmarted. The address bar wakes up.',
+      2: 'Robots outsmarted. Last stop: the firewall.',
     };
     FX.burst(W / 2, H / 2, PAL.petal, 60, 400);
     this.openPanel(`Fragment ${n} found!`, `
@@ -401,7 +401,9 @@ const UI = {
 /* ---------- Drawing helpers (sakura pixel theme) ----------
  * Performance rules: no shadowBlur per frame; static scenery is drawn once into cached
  * offscreen layers; glows are pre-rendered sprites. */
-const FONT = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+const FONT = '"Nunito", "Segoe UI", system-ui, sans-serif';
+const PIXEL = '"Pixelify Sans", "Trebuchet MS", system-ui, sans-serif';
+const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
 const PAL = {
   ink: '#4a2c1f', wood: '#8a5a3c', woodDark: '#5b3426', woodLight: '#b9825a',
   paper: '#f8ecd6', paperEdge: '#e2c9a0', stoneTop: '#f3e6cc', stoneSide: '#c09468', stoneDark: '#5e3f2b',
@@ -453,11 +455,11 @@ const Draw = {
   /** Pixel-ish text with optional outline/background. Rendered once into a cached sprite, then blitted. */
   _txt: new Map(),
   label(ctx, text, x, y, opts = {}) {
-    const key = text + '|' + (opts.size || 14) + (opts.weight || 700) + (opts.mono ? 'm' : '') + (opts.color || '') + (opts.bg || '') + (opts.border || '') + (opts.outline || '') + (opts.outlineW || '');
+    const key = text + '|' + (opts.size || 14) + (opts.weight || 700) + (opts.mono ? 'm' : opts.pixel ? 'p' : '') + (opts.color || '') + (opts.bg || '') + (opts.border || '') + (opts.outline || '') + (opts.outlineW || '');
     let spr = this._txt.get(key);
     if (!spr) {
       const size = opts.size || 14;
-      const font = `${opts.weight || 700} ${size}px ${opts.mono ? 'ui-monospace, Menlo, Consolas, monospace' : FONT}`;
+      const font = `${opts.weight || (opts.mono ? 800 : 800)} ${size}px ${opts.mono ? MONO : opts.pixel ? PIXEL : FONT}`;
       const m = document.createElement('canvas').getContext('2d');
       m.font = font;
       const tw = Math.ceil(m.measureText(text).width);
@@ -706,6 +708,8 @@ function spawnPetals() {
 
 window.addEventListener('load', () => {
   // wait for the pixel font so cached layers use it (resolves immediately if it can't load)
-  const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+  const ready = document.fonts && document.fonts.load
+    ? Promise.all(['800 16px Nunito', '900 16px Nunito', '700 16px "Pixelify Sans"', '800 16px "JetBrains Mono"'].map((f) => document.fonts.load(f).catch(() => 0)))
+    : Promise.resolve();
   Promise.race([ready, new Promise((r) => setTimeout(r, 1500))]).then(boot);
 });

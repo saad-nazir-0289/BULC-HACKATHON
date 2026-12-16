@@ -11,7 +11,7 @@ A 2D, character-driven web escape room with three linked levels, set in a cozy *
 - which level holds which half of the word
 - a freshly generated maze, with new cookie positions, symbols, visit times and decoys
 - a new cipher shift (1–5), new broken-image positions, and possibly a mirrored website layout
-- a new room layout, a new hiding place for the note, and new positions for the fake exits
+- a new logic-gate firewall circuit (always exactly one solution), a new server-room layout, a new hiding place for the packet log, and new positions for the fake exits
 
 Knowing the answer from a previous run doesn't help.
 
@@ -19,7 +19,7 @@ Knowing the answer from a previous run doesn't help.
 |---|---|---|---|
 | 🍪 Cache Maze | Top-down maze chase | **Arrange**: put cookies in visit order | Cache, cookies, browsing history, pop-up ads, session restore |
 | 🤖 Broken Website | Platformer | **Decode**: turn letter wheels back by the cipher shift | Broken images, `robots.txt`, DevTools console, 404 pit, scrollbar lift |
-| 🌐 Address Bar | Top-down room | **Combine**: both fragments in the right order | Address bar, fake ✕ / ← / 🏠 exits, cookie banner, downloads, trash |
+| 🛡 Firewall | Top-down server room | **Logic**: set 4 input bits so the gate circuit outputs 1, then **Combine** both fragments in packet order | Firewall, logic gates, `access.log` packet sequence numbers, address bar, fake ✕ / ← / 🏠 error ports |
 
 ## Playing
 
@@ -67,7 +67,7 @@ css/style.css     styling, responsive/mobile layout, reduced-motion support
 js/main.js        run generator, timer, state, level locks, UI, input, effects, sound, endings
 js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
-js/level3.js      Address Bar (room + combine puzzle, fake exits)
+js/level3.js      Firewall (server room, logic-gate circuit + combine puzzle, fake exits)
 ```
 
 ## Accessibility
@@ -88,9 +88,15 @@ js/level3.js      Address Bar (room + combine puzzle, fake exits)
 All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and all story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
 
 - Font: [Pixelify Sans](https://fonts.google.com/specimen/Pixelify+Sans) by Stefie Justprince, SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
-- Emoji are rendered by the player's system font. Emoji are rendered by the player's system font.
+- Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts.
+- Emoji are rendered by the player's system font.
 
 ## Process evidence: changes we made and tested
+
+### Change 4: readable fonts + a more logical final level
+**Problem:** testers said the pixel font was hard to read at small sizes, and Level 3 (find a note, click two chips) didn't feel technical or logical enough.
+**Change:** the pixel font is now used only for big display text (title, timer, fragment letters). Everything else uses Nunito (rounded, high-legibility), and code bits use JetBrains Mono. Level 3 became a **server-room firewall**: a random logic-gate circuit (AND / OR / XOR / NAND / NOR / NOT) with exactly one winning input pattern blocks the address bar, and the fragment order now comes from packet sequence numbers in a hidden `access.log`.
+**Re-test:** an automated check generates 200 random runs and confirms every circuit has exactly one solution. The end-to-end test solves the firewall (and confirms a wrong pattern costs 5 s and the address bar stays walled off until then). Screenshots were checked on desktop, iPhone portrait and iPhone landscape.
 
 ### Change 3: fixed lag + sakura pixel-art redesign
 **Problem:** the live game lagged. Profiling showed a full-screen scanline/vignette pass taking about 8 ms every frame, plus dozens of `shadowBlur` glows redrawn 60 times a second.
@@ -110,7 +116,7 @@ The full end-to-end test still passes.
 **Change:** we replaced the instructions with icons and short labels, and added neon glow, particles, screen shake, a player trail and synth sound effects. Puzzles were turned into tap-friendly widgets: cookie slots, letter wheels and URL sockets. Everything is now generated per run (maze, words, cipher shift, positions and layouts), and wrong answers cost time so guessing doesn't pay.
 **Re-test:** an automated Playwright run generated 200 random runs and checked that all of them were solvable (every clue reachable, nothing overlapping). It then played a full game: wrong answers rejected with a time cost, each level solved, win, restart giving a different exit word, a late answer blocked, and a natural timeout. No JS errors.
 
-### Change 1: mobile layout
+### Change 1: mobile layout (updated: landscape phones now get a side-by-side layout with the D-pad left and buttons right; portrait shows a "turn sideways" tip)
 
 **Problem found in testing:** on phones (iPhone 13 / Pixel 7 viewports in Playwright), the level tabs overlapped each other and the toast messages covered the touch D-pad, so the player couldn't move while a message was showing.
 
