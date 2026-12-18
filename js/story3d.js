@@ -357,6 +357,7 @@ function sceneIntro(ctx) {
       [10.4, sfx((s) => s.pickup())],
     ],
     title: [10.4, '🍪', 'LEVEL 1', 'Cache Maze · find the cookies'],
+    music: [[0, 'cool'], [3.05, 'dramatic'], [5.1, 'sad'], [7.9, 'hopeful']],
     update(t, dt) {
       world.update(t, dt);
       hero.tick(t);
@@ -460,6 +461,7 @@ function sceneTabs(ctx, n) {
       [6.4, sfx((s) => s.pickup())],
     ],
     title: [6.4, icons[next - 1], `LEVEL ${next}`, next === 2 ? 'Broken Website · outsmart the robots' : 'Firewall · shut it down, then exit'],
+    music: next === 2 ? [[0, 'hopeful'], [2.9, 'cool']] : [[0, 'hopeful'], [4.6, 'dramatic']],
     update(t, dt) {
       world.update(t, dt);
       hero.tick(t);
@@ -549,6 +551,7 @@ function sceneEnding(ctx) {
       [8.4, sfx((s) => s.seq([784, 988, 1175, 1568], 100, 0.12, 'triangle', 0.06))],
     ],
     title: [5.6, '🎉', 'FREE!', 'The last tab is closed'],
+    music: [[0, 'dramatic'], [1.8, 'hopeful'], [3.5, 'joy']],
     titleEnd: 8.2,
     update(t, dt) {
       world.update(t, dt, t > 3.6 ? 2.2 : 1);

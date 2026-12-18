@@ -83,6 +83,7 @@ const Story = {
     let cap = '';
     for (const [at, text] of sc.captions) if (this.t >= at) cap = text;
     if (sc.title && this.t >= sc.title[0] && (!sc.titleEnd || this.t < sc.titleEnd)) cap = '';
+    if (sc.music) { let mood = null; for (const [at, m] of sc.music) if (this.t >= at) mood = m; if (mood) Music.set(mood); }
     if (cap !== this.caption) { this.caption = cap; this.capAt = this.t; UI.renderObjective(); $('#storyCap').hidden = !cap; }
     if (cap) $('#storyCap').textContent = cap.slice(0, Math.floor((this.t - this.capAt) * 45) + 1);
     const titled = sc.title && this.t >= sc.title[0] && (!sc.titleEnd || this.t < sc.titleEnd);

@@ -32,7 +32,8 @@ Knowing the answer from a previous run doesn't help.
 - **📝 Notes**: every clue found, plus both fragments. The fragments are always shown in the HUD too.
 - **Time costs**: an ad hit is −5s, a fall into the 404 pit is −3s, a wrong answer is −5s (−10s at the final exit). Progress is never lost.
 - **Endings**: escape and the clock stops. The rank and line reflect your run (hints, mistakes, hits, fake exits). At 00:00 a timeout screen appears and every action is disabled. **Restart** resets everything and generates a new puzzle.
-- 🔊 / 🔇 toggles the sound.
+- **🎵 Music** follows the mood: **cool** lo-fi while you play, **dramatic** drums and strings when the tab locks, at the firewall and in the **last 60 seconds**, **sad** piano in the despair scene and on timeout, **hopeful** when Pointer gets back up, and **joyful** when he's free.
+- 🔊 / 🔇 toggles sound effects and music.
 
 ### Game rules (implementation notes)
 - Levels 2 and 3 are locked (🔒) until the previous level is solved.
@@ -74,7 +75,8 @@ js/main.js        run generator, timer, state, level locks, UI, input, effects, 
 js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
 js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake exits)
-js/story.js       story timeline: captions, title cards, sound cues, Skip, clock pause
+js/story.js       story timeline: captions, title cards, sound cues, music moods, Skip, clock pause
+js/music.js       mood music (cool, dramatic, sad, hopeful, joy) synthesised with Web Audio
 js/story3d.js     the four 3D cutscenes (Three.js): Pointer, tab cells, bars, padlock, sakura world
 js/vendor/        Three.js (MIT licence)
 docs/             architecture diagram (HTML source + PNG)
@@ -96,13 +98,17 @@ docs/             architecture diagram (HTML source + PNG)
 
 ## Credits
 
-All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and the 3D cutscenes are built in code from simple shapes with Three.js. All story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
+All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and the 3D cutscenes are built in code from simple shapes with Three.js. All story and puzzles are original. No image or sound files are used: sound effects and all the music are synthesised live with the Web Audio API.
 
 - Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
 - Emoji are rendered by the player's system font.
 - [Three.js](https://threejs.org) © three.js authors, MIT licence (`js/vendor/LICENSE-three.txt`).
 
 ## Process evidence: changes we made and tested
+
+### Change 7: mood music
+
+**Feedback:** the story needed music that matches the moment. **Change:** five moods written in code with Web Audio (no audio files): cool, dramatic, sad, hopeful and joy. They crossfade as the scenes change, and the game turns dramatic in the last minute. **Tested:** each mood rendered offline to check levels (no clipping), plus a run that checks the right mood plays at each moment, and mute and Restart stop it.
 
 ### Change 6: a 3D story told in cutscenes
 

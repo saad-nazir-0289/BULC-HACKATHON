@@ -247,11 +247,16 @@ const Game = {
     if (this.state !== 'story') return;
     this.state = 'playing';
     this.endTime = Date.now() + this.frozenMs;
+    Music.set(this.gameMood());
     UI.renderAll();
     $('#game').focus({ preventScroll: true });
   },
 
+  /** In play: chill music, turning dramatic for the last minute. */
+  gameMood() { return this.timeLeftMs() <= 60000 ? 'dramatic' : 'cool'; },
+
   restart() {
+    Music.stop();
     this.resetRun();
     $('#endScreen').hidden = true;
     $('#intro').hidden = false;
@@ -301,7 +306,7 @@ const Game = {
     this.state = 'won';
     this.closePanel(true); Input.clear();
     UI.renderAll();
-    Story.play('ending', () => { Sound.win(); UI.showEnd('won'); });
+    Story.play('ending', () => { Sound.win(); Music.set('joy', 24); UI.showEnd('won'); });
     return true;
   },
 
@@ -310,6 +315,7 @@ const Game = {
     this.frozenMs = 0;
     this.state = 'timeout';
     Story.stop();
+    Music.set('sad', 30);
     this.closePanel(true); Input.clear();
     Sound.lose();
     UI.renderAll(); UI.showEnd('timeout');
@@ -684,7 +690,7 @@ function boot() {
   $('#restartBtn').addEventListener('click', () => Game.restart());
   $('#hintBtn').addEventListener('click', () => Game.showHint());
   $('#notesBtn').addEventListener('click', () => Game.showNotes());
-  $('#soundBtn').addEventListener('click', () => { Sound.on = !Sound.on; UI.renderHud(); Sound.click(); });
+  $('#soundBtn').addEventListener('click', () => { Sound.on = !Sound.on; Music.toggle(Sound.on); UI.renderHud(); Sound.click(); });
   $('#panelClose').addEventListener('click', () => Game.closePanel());
 
   $('#tabs').addEventListener('click', (e) => {
@@ -757,7 +763,10 @@ function boot() {
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  setInterval(() => { Game.live(); UI.renderTimer(false); }, 250);
+  setInterval(() => {
+    Game.live(); UI.renderTimer(false);
+    if (Game.state === 'playing') Music.set(Game.gameMood());
+  }, 250);
 }
 
 let idleLayer = null;
