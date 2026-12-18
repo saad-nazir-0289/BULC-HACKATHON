@@ -57,6 +57,16 @@
 
   <main class="stage">
     <canvas id="game" width="960" height="540" tabindex="0" aria-label="Game view. Arrow keys or WASD to move, Space to jump, E to interact."></canvas>
+    <div class="story" id="story" hidden>
+      <canvas id="story3d" aria-hidden="true"></canvas>
+      <div class="story-tint" id="storyTint"></div>
+      <div class="story-flash" id="storyFlash"></div>
+      <div class="story-load" id="storyLoad">🎬 Loading story…</div>
+      <div class="story-title" aria-hidden="true"><div id="storyTitleIcon"></div><div id="storyTitleMain"></div><div id="storyTitleSub"></div></div>
+      <p class="story-cap" id="storyCap" hidden></p>
+      <button class="story-skip" id="skipBtn" type="button" aria-label="Skip story (Enter)">Skip ⏭</button>
+      <div class="story-bar"><i id="storyBar"></i></div>
+    </div>
   </main>
 
   <section class="touch" id="touch" aria-label="Touch controls">
@@ -118,6 +128,8 @@
 <div class="toasts" id="toasts" aria-live="assertive"></div>
 
 <script src="js/main.js"></script>
+<script src="js/story.js"></script>
+<script type="module" src="js/story3d.js"></script>
 <script src="js/level1.js"></script>
 <script src="js/level2.js"></script>
 <script src="js/level3.js"></script>

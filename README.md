@@ -23,7 +23,8 @@ Knowing the answer from a previous run doesn't help.
 
 ## Playing
 
-- **Start**: the single 05:00 clock starts only on **Start** and runs across all three levels.
+- **Start**: a short 3D story plays first, then the single 05:00 clock starts and runs across all three levels.
+- **🎬 Story**: four 3D cutscenes tell Pointer's story: the tab locks him in, he loses hope, gets back up, smashes out of each tab, and finally runs free. They play at the start, between levels and after the win. **The clock is paused while a scene plays**, and every scene can be skipped (**Skip ⏭**, Enter or Esc). Each between-level scene plays only once per run.
 - **Keyboard**: Arrows / WASD to move · Space to jump · E to use · H for a hint · N for notes · F for full screen · Esc to close a window.
 - **Touch**: a floating joystick (touch anywhere on the left side and drag, 8 directions) plus **E** and **⇧** buttons. On a sideways phone they float see-through over the game so the game can use the whole screen.
 - **⛶ Full screen**: on phones, tapping Start goes full screen so the browser's address bar stops taking space (Android). On iPhone, web pages can't go full screen: use Share → Add to Home Screen and open it from there.
@@ -41,7 +42,7 @@ Knowing the answer from a previous run doesn't help.
 
 ## Setup / running locally
 
-No build step and no dependencies: it's plain HTML, CSS and JavaScript.
+No build step: it's plain HTML, CSS and JavaScript. The only library is [Three.js](https://threejs.org) for the 3D cutscenes, bundled in `js/vendor/` (no CDN needed).
 
 ```bash
 # any static server works, e.g.
@@ -49,7 +50,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-You can also just open `index.html` directly in a browser.
+Opening `index.html` directly from disk also plays the game, but browsers block JavaScript modules on `file://`, so the 3D story is skipped there. Use a local server to see it. If a device can't run WebGL, the story is skipped the same way and the game starts straight away.
 
 **Testing aid:** add `?time=20` to the URL to start the clock at 20 seconds (allowed range 10–300). This makes it quick to demonstrate the timeout ending. The normal game is always 05:00.
 
@@ -73,6 +74,9 @@ js/main.js        run generator, timer, state, level locks, UI, input, effects, 
 js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
 js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake exits)
+js/story.js       story timeline: captions, title cards, sound cues, Skip, clock pause
+js/story3d.js     the four 3D cutscenes (Three.js): Pointer, tab cells, bars, padlock, sakura world
+js/vendor/        Three.js (MIT licence)
 docs/             architecture diagram (HTML source + PNG)
 ```
 
@@ -87,16 +91,22 @@ docs/             architecture diagram (HTML source + PNG)
 
 - Claude Code (AI coding agent) for design, implementation and automated testing
 - Playwright (headless Chromium) for end-to-end tests of the full run: wrong answers, all three solves, win, restart, late-answer guard, natural timeout and mobile touch controls
-- Vanilla HTML5 Canvas / CSS / JavaScript, with no frameworks
+- Vanilla HTML5 Canvas / CSS / JavaScript for the game, with no frameworks
+- Three.js (WebGL) for the 3D story cutscenes
 
 ## Credits
 
-All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and all story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
+All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and the 3D cutscenes are built in code from simple shapes with Three.js. All story and puzzles are original. No image or sound files are used: sound effects are synthesised live with the Web Audio API.
 
 - Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
 - Emoji are rendered by the player's system font.
+- [Three.js](https://threejs.org) © three.js authors, MIT licence (`js/vendor/LICENSE-three.txt`).
 
 ## Process evidence: changes we made and tested
+
+### Change 6: a 3D story told in cutscenes
+
+**Feedback:** the game needed a story people could feel, not just a text box between levels. **Change:** four 3D cutscenes built with Three.js: the tab locks Pointer in and he sinks into despair, he gets back up, he smashes out of each tab as the levels are solved, and the window shatters into sakura petals at the end while he runs free. **Fairness:** the clock pauses during every scene and every scene can be skipped, so the story never costs time. **Tested:** the Playwright suite (41 checks) now also covers the clock pausing during scenes, Skip and Enter, scenes playing once only, the ending scene before the end card, a phone held sideways, and the game starting normally when 3D can't load.
 
 ### Change 5: Level 3 made consistent and easier, with clearer guidance
 **Problem:** testers said the dark server-room look didn't match the other levels, the logic-gate circuit was too hard, and it wasn't clear what to do (whether to go to the firewall, and how).

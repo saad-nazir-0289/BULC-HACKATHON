@@ -92,6 +92,35 @@ kbd { display: inline-block; padding: 1px 6px; border: 2px solid var(--wood-dark
 .obj-label { display: inline-block; margin-right: 6px; padding: 1px 9px; border-radius: 999px; background: var(--wood-dark); color: #fff6e6; font-size: .72em; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; vertical-align: .12em; white-space: nowrap; }
 
 /* ---------- Stage ---------- */
+.stage { position: relative; }
+/* 3D story layer: sits exactly over the game canvas (js/story.js places it) */
+.story { position: absolute; z-index: 5; overflow: hidden; border-radius: 10px; background: #f8c2a2; }
+.story[hidden] { display: none; }
+body.in-story #touch { visibility: hidden; }
+#story3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.story-tint { position: absolute; inset: 0; background: #2b2140; opacity: 0; pointer-events: none; }
+.story-flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.story-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 1.3rem; color: var(--ink); }
+.story-load[hidden] { display: none; }
+.story-cap {
+  position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); margin: 0; max-width: 92%; width: max-content;
+  padding: .45em 1.1em; background: var(--paper); border: 3px solid var(--wood-dark); border-radius: 14px; box-shadow: 0 5px 0 rgba(61,34,25,.55);
+  font-weight: 900; font-size: clamp(.8rem, 2.6cqw, 1.45rem); color: var(--ink); text-align: center; pointer-events: none;
+}
+.story-cap[hidden] { display: none; }
+.story { container-type: size; }
+.story-title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2em;
+  background: rgba(61,34,25,.55); opacity: 0; transform: scale(1.4); transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.3,1.2); pointer-events: none; }
+.story.titled .story-title { opacity: 1; transform: scale(1); }
+#storyTitleIcon { font-size: clamp(2rem, 9cqw, 4.5rem); line-height: 1; }
+#storyTitleMain { font-weight: 900; font-size: clamp(2rem, 9cqw, 4.2rem); color: var(--paper); line-height: 1; -webkit-text-stroke: .08em var(--ink); paint-order: stroke fill; letter-spacing: .03em; }
+#storyTitleSub { font-weight: 900; font-size: clamp(.8rem, 2.8cqw, 1.5rem); color: #ffe2b8; -webkit-text-stroke: .12em var(--ink); paint-order: stroke fill; }
+.story-skip { position: absolute; top: 3%; right: 2%; padding: .35em .9em; border-radius: 99px; border: 3px solid var(--wood-dark); background: var(--paper);
+  font: 900 clamp(.75rem, 2cqw, 1.05rem) var(--body); color: var(--ink); cursor: pointer; box-shadow: 0 3px 0 var(--wood-dark); }
+.story-skip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--wood-dark); }
+.story-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(74,44,31,.35); }
+.story-bar i { display: block; height: 100%; width: 0; background: var(--orange); }
+
 canvas#game {
   display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #f8c2a2; border-radius: 16px; touch-action: none;
   border: 6px solid var(--wood-dark); box-shadow: 0 6px 0 #3d2219, 0 16px 40px rgba(74,44,31,.4);

@@ -193,7 +193,7 @@ function initJoystick() {
 const Game = {
   state: 'intro', endTime: 0, frozenMs: TOTAL_MS, level: 1, unlocked: 1,
   solved: [false, false, false], fragments: [null, null], notes: [], hintSeen: [false, false, false],
-  stats: null, inst: {}, run: null, panelOpen: false, panelOnClose: null, lastSec: null,
+  stats: null, inst: {}, run: null, panelOpen: false, panelOnClose: null, lastSec: null, beatSeen: {},
 
   freshStats() { return { hints: 0, wrong: 0, adHits: 0, falls: 0, loops: 0, packets: 0, packetTotal: 0 }; },
   timeLeftMs() { return this.state === 'playing' ? Math.max(0, this.endTime - Date.now()) : this.frozenMs; },
@@ -208,8 +208,9 @@ const Game = {
     Object.assign(this, {
       state: 'intro', endTime: 0, frozenMs: TOTAL_MS, level: 1, unlocked: 1,
       solved: [false, false, false], fragments: [null, null], notes: [], hintSeen: [false, false, false],
-      stats: this.freshStats(), inst: {}, run: null, lastSec: null,
+      stats: this.freshStats(), inst: {}, run: null, lastSec: null, beatSeen: {},
     });
+    if (typeof Story !== 'undefined') Story.stop();
     this.closePanel(true);
     Input.clear(); FX.clear();
     UI.renderAll();
@@ -219,8 +220,6 @@ const Game = {
     this.resetRun();
     this.run = makeRun(lastAnswer);
     lastAnswer = this.run.answer;
-    this.state = 'playing';
-    this.endTime = Date.now() + TOTAL_MS;
     $('#intro').hidden = true;
     Sound.good();
     if (params.has('judge')) {
@@ -229,7 +228,27 @@ const Game = {
       el.innerHTML = `JUDGE · 🍪 <b>${r.l1Word}</b> · 🤖 <b>${r.l2Word}</b> (◀${r.shift}) · 🌐 <b>${r.answer.toLowerCase()}</b>`;
       document.body.appendChild(el);
     }
-    this.enterLevel(1);
+    // The opening story plays first; the 5:00 clock starts when it ends (or is skipped).
+    this.state = 'story';
+    this.frozenMs = TOTAL_MS;
+    Story.play('intro', () => { this.enterLevel(1); this.resume(); });
+  },
+
+  /** Pause the clock and play a story scene; `after` runs when it ends, then the clock resumes. */
+  playStory(id, after) {
+    if (!this.live()) return;
+    this.frozenMs = this.timeLeftMs();
+    this.closePanel(true); Input.clear();
+    this.state = 'story';
+    UI.renderAll();
+    Story.play(id, () => { after(); this.resume(); });
+  },
+  resume() {
+    if (this.state !== 'story') return;
+    this.state = 'playing';
+    this.endTime = Date.now() + this.frozenMs;
+    UI.renderAll();
+    $('#game').focus({ preventScroll: true });
   },
 
   restart() {
@@ -281,8 +300,8 @@ const Game = {
     this.solved[2] = true;
     this.state = 'won';
     this.closePanel(true); Input.clear();
-    Sound.win();
-    UI.renderAll(); UI.showEnd('won');
+    UI.renderAll();
+    Story.play('ending', () => { Sound.win(); UI.showEnd('won'); });
     return true;
   },
 
@@ -290,6 +309,7 @@ const Game = {
     if (this.state !== 'playing') return;
     this.frozenMs = 0;
     this.state = 'timeout';
+    Story.stop();
     this.closePanel(true); Input.clear();
     Sound.lose();
     UI.renderAll(); UI.showEnd('timeout');
@@ -345,20 +365,11 @@ const Game = {
     this.infoPanel('📝 Notes', `<div class="note-frags">${frags}</div><ul class="notes-list">${notes}</ul>`, 'Back');
   },
 
+  /** A level was solved: play the story scene that leads to the next level (only the first time). */
   storyBeat(n) {
-    const lines = {
-      1: 'History restored. The cache lets go… a new tab opens.',
-      2: 'Robots outsmarted. Last stop: a 🔥 firewall guards the exit. Find the 📜 scroll to shut it down.',
-    };
-    FX.burst(W / 2, H / 2, PAL.petal, 60, 400);
-    this.openPanel(`Fragment ${n} found!`, `
-      <div class="big-frag"><span>${Levels[n].icon}</span>${esc(this.fragments[n - 1])}</div>
-      <p class="center">${lines[n]}</p>
-      <div class="row center"><button class="btn primary big" type="button" data-next>${Levels[n + 1].icon} Level ${n + 1} ▶</button></div>`,
-    {
-      onOpen: (body) => { body.onclick = (e) => { if (e.target.closest('[data-next]')) { this.closePanel(true); this.enterLevel(n + 1); } }; },
-      onClose: () => this.enterLevel(n + 1),
-    });
+    if (this.beatSeen[n]) { this.closePanel(true); this.enterLevel(n + 1); return; }
+    this.beatSeen[n] = true;
+    this.playStory('tab' + n, () => this.enterLevel(n + 1));
   },
 };
 
@@ -399,7 +410,8 @@ const UI = {
   renderObjective() {
     const el = $('#objective');
     let html;
-    if (Game.state === 'intro') html = '▶ Press <b>Start</b>';
+    if (Story.active) html = '🎬 Story · ⏸ clock paused · <b>Skip ⏭</b>';
+    else if (Game.state === 'intro') html = '▶ Press <b>Start</b>';
     else if (Game.state === 'won') html = '🎉 Escaped!';
     else if (Game.state === 'timeout') html = '⌛ Time up';
     else { const inst = Game.inst[Game.level]; html = inst && inst.objective ? inst.objective() : ''; }
@@ -656,7 +668,8 @@ function boot() {
   Draw.dpr = dpr;
   canvas.width = W * dpr; canvas.height = H * dpr;
   drawScene();
-  window.addEventListener('resize', () => { clearTimeout(drawScene.t); drawScene.t = setTimeout(drawScene, 200); });
+  window.addEventListener('resize', () => { clearTimeout(drawScene.t); drawScene.t = setTimeout(drawScene, 200); Story.place(); });
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => setTimeout(() => Story.place(), 60)));
   spawnPetals();
 
   $('#startBtn').addEventListener('click', () => {
@@ -665,6 +678,7 @@ function boot() {
     Game.start();
   });
   $('#fsBtn').addEventListener('click', () => Fullscreen.toggle());
+  $('#skipBtn').addEventListener('click', () => Story.skip());
   ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => Fullscreen.sync()));
   Fullscreen.sync();
   $('#restartBtn').addEventListener('click', () => Game.restart());
@@ -693,6 +707,10 @@ function boot() {
 
   window.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
+    if (Story.active) {
+      if (e.key === 'Enter' || e.key === 'Escape' || e.key === ' ') { e.preventDefault(); Story.skip(); }
+      return;
+    }
     if (e.key === 'Escape') { if (Game.panelOpen) { e.preventDefault(); Game.closePanel(); } return; }
     if (tag === 'input' || tag === 'textarea' || Game.panelOpen || Game.state !== 'playing') return;
     if (e.key === 'h' || e.key === 'H') { Game.showHint(); return; }
@@ -725,13 +743,14 @@ function boot() {
     last = t;
     Game.live();
     const inst = Game.inst[Game.level];
-    if (Game.state === 'playing' && !Game.panelOpen && inst) inst.update(dt);
+    if (Story.active) Story.update(dt);
+    else if (Game.state === 'playing' && !Game.panelOpen && inst) inst.update(dt);
     Input.pressed.clear();
     FX.update(dt);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (FX.shake > 0) ctx.translate((Math.random() - 0.5) * FX.shake, (Math.random() - 0.5) * FX.shake);
-    if (inst) inst.draw(ctx, t / 1000); else drawIdle(ctx, t / 1000);
+    if (Story.active) { /* the 3D story layer covers the canvas */ } else if (inst) inst.draw(ctx, t / 1000); else drawIdle(ctx, t / 1000);
     FX.draw(ctx);
     UI.renderTimer(false);
     if ((objTimer += dt) > 0.2) { objTimer = 0; UI.renderObjective(); }
