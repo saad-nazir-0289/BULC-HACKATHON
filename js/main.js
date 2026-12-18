@@ -121,6 +121,18 @@ const KEYMAP = {
 };
 
 /* ---------- Touch joystick: floating, 8 directions, drives the same Input state ---------- */
+const FS_ICON = {
+  enter: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg>',
+  exit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6"/></svg>',
+};
+
+/* The real visible height. Phone browsers can report a stale 100vh / 100dvh after rotating
+ * or entering full screen, which pushed the bottom of the game off screen. */
+function fitHeight() {
+  const h = Math.round((window.visualViewport && window.visualViewport.height) || window.innerHeight);
+  document.documentElement.style.setProperty('--app-h', h + 'px');
+}
+
 // Full screen: phone browsers only hide their address bar in real full screen,
 // and a page may only ask for it inside a tap or key press.
 const Fullscreen = {
@@ -144,7 +156,7 @@ const Fullscreen = {
   sync() {
     const b = $('#fsBtn'); if (!b) return;
     b.hidden = this.installed;
-    b.textContent = this.active() ? '🗗' : '⛶';
+    b.innerHTML = this.active() ? FS_ICON.exit : FS_ICON.enter;
     b.setAttribute('aria-label', this.active() ? 'Exit full screen (F)' : 'Full screen (F)');
   },
 };
@@ -684,6 +696,12 @@ function boot() {
     Game.start();
   });
   $('#fsBtn').addEventListener('click', () => Fullscreen.toggle());
+  fitHeight();
+  const refit = () => { fitHeight(); setTimeout(fitHeight, 150); setTimeout(() => { fitHeight(); Story.place(); }, 500); };
+  window.addEventListener('resize', refit);
+  window.addEventListener('orientationchange', refit);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', refit);
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, refit));
   $('#skipBtn').addEventListener('click', () => Story.skip());
   ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => Fullscreen.sync()));
   Fullscreen.sync();
