@@ -32,7 +32,7 @@ Knowing the answer from a previous run doesn't help.
 - **📝 Notes**: every clue found, plus both fragments. The fragments are always shown in the HUD too.
 - **Time costs**: an ad hit is −5s, a fall into the 404 pit is −3s, a wrong answer is −5s (−10s at the final exit). Progress is never lost.
 - **Endings**: escape and the clock stops. The rank and line reflect your run (hints, mistakes, hits, fake exits). At 00:00 a timeout screen appears and every action is disabled. **Restart** resets everything and generates a new puzzle.
-- **🎵 Music** follows the mood: **cool** lo-fi while you play, **dramatic** drums and strings when the tab locks, at the firewall and in the **last 60 seconds**, **sad** piano in the despair scene and on timeout, **hopeful** when Pointer gets back up, and **joyful** when he's free.
+- **🎵 Music** follows the mood, with real recorded tracks: a driving **breakbeat / trance** track while you play, **epic orchestra** when the tab locks, at the firewall and in the **last 60 seconds**, **emotional piano** in the despair scene and on timeout, and a **heroic** theme when Pointer breaks out and runs free. Tracks crossfade, loop seamlessly, and the gameplay track picks up where it left off after a cutscene.
 - 🔊 / 🔇 toggles sound effects and music.
 
 ### Game rules (implementation notes)
@@ -51,7 +51,7 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Opening `index.html` directly from disk also plays the game, but browsers block JavaScript modules on `file://`, so the 3D story is skipped there. Use a local server to see it. If a device can't run WebGL, the story is skipped the same way and the game starts straight away.
+Opening `index.html` directly from disk also plays the game, but browsers block JavaScript modules on `file://`, so the 3D story and the music are skipped there. Use a local server to get them. If a device can't run WebGL, the story is skipped the same way and the game starts straight away.
 
 **Testing aid:** add `?time=20` to the URL to start the clock at 20 seconds (allowed range 10–300). This makes it quick to demonstrate the timeout ending. The normal game is always 05:00.
 
@@ -76,7 +76,8 @@ js/level1.js      Cache Maze (generated maze + arrange puzzle)
 js/level2.js      Broken Website (platformer + decode puzzle)
 js/level3.js      Firewall (courtyard, lantern sequence + combine puzzle, fake exits)
 js/story.js       story timeline: captions, title cards, sound cues, music moods, Skip, clock pause
-js/music.js       mood music (cool, dramatic, sad, hopeful, joy) synthesised with Web Audio
+js/music.js       mood music player: loads the tracks, loops and crossfades them (Web Audio)
+assets/music/     the four music tracks (CC0, see Credits)
 js/story3d.js     the four 3D cutscenes (Three.js): Pointer, tab cells, bars, padlock, sakura world
 js/vendor/        Three.js (MIT licence)
 docs/             architecture diagram (HTML source + PNG)
@@ -98,7 +99,14 @@ docs/             architecture diagram (HTML source + PNG)
 
 ## Credits
 
-All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and the 3D cutscenes are built in code from simple shapes with Three.js. All story and puzzles are original. No image or sound files are used: sound effects and all the music are synthesised live with the Web Audio API.
+All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canvas, and the 3D cutscenes are built in code from simple shapes with Three.js. All story and puzzles are original. No image files are used. Sound effects are synthesised live with the Web Audio API. The music is four real tracks, all public domain (CC0), from OpenGameArt.org:
+
+- 🔥 Gameplay: [*Awake! (Megawall-10)*](https://opengameart.org/content/awake-megawall-10) by cynicmusic (CC0)
+- 😰 Dramatic: [*Determined Pursuit (epic orchestra loop)*](https://opengameart.org/content/determined-pursuit-epic-orchestra-loop) by emma_ma (CC0)
+- 😢 Sad: [*Emotional piano loop*](https://opengameart.org/content/emotional-piano-loop) by extenz (CC0)
+- 💪 Hero / victory: [*Adventure Theme (Superhero)*](https://opengameart.org/content/adventure-theme) by Cleyton Kauffman (CC0)
+
+The tracks were loudness-normalised and re-encoded to MP3 for size. CC0 needs no credit, but the artists deserve it.
 
 - Fonts: [Nunito](https://fonts.google.com/specimen/Nunito) (Vernon Adams et al.) and [JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) (JetBrains), both SIL Open Font License, loaded from Google Fonts. The game falls back to system fonts offline.
 - Emoji are rendered by the player's system font.
@@ -106,9 +114,9 @@ All art (sakura scenery, maze, characters, UI) is drawn in code on the HTML canv
 
 ## Process evidence: changes we made and tested
 
-### Change 7: mood music
+### Change 7: mood music (then real tracks)
 
-**Feedback:** the story needed music that matches the moment. **Change:** five moods written in code with Web Audio (no audio files): cool, dramatic, sad, hopeful and joy. They crossfade as the scenes change, and the game turns dramatic in the last minute. **Tested:** each mood rendered offline to check levels (no clipping), plus a run that checks the right mood plays at each moment, and mute and Restart stop it.
+**Feedback:** the story needed music that matches the moment. **First try:** music synthesised in code. **Feedback on that:** "the sounds aren't good, the music should be real and give a rush." **Change:** four real recorded CC0 tracks (breakbeat/trance, epic orchestra, emotional piano, heroic theme) chosen by analysing tempo, energy and how each one starts, then loudness-matched. They crossfade as the scenes change, loop without a gap, and the game turns dramatic in the last minute. **Tested:** a run that checks the right track plays at each moment, that gameplay music resumes after a cutscene, and that mute and Restart stop it.
 
 ### Change 6: a 3D story told in cutscenes
 

@@ -268,7 +268,7 @@ const Game = {
   gameMood() { return this.timeLeftMs() <= 60000 ? 'dramatic' : 'cool'; },
 
   restart() {
-    Music.stop();
+    Music.reset();
     this.resetRun();
     $('#endScreen').hidden = true;
     $('#intro').hidden = false;
@@ -696,6 +696,12 @@ function boot() {
     Game.start();
   });
   $('#fsBtn').addEventListener('click', () => Fullscreen.toggle());
+  // Music: download the tracks in the background, and wake the audio on the first tap / key
+  // (phones keep Web Audio asleep until the player touches the page).
+  setTimeout(() => Music.preload(), 1200);
+  ['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, () => {
+    if (Sound.ac && Sound.ac.state === 'suspended' && Sound.on) Sound.ac.resume().catch(() => {});
+  }, { passive: true }));
   fitHeight();
   const refit = () => { fitHeight(); setTimeout(fitHeight, 150); setTimeout(() => { fitHeight(); Story.place(); }, 500); };
   window.addEventListener('resize', refit);
