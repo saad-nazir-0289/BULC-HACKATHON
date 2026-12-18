@@ -24,8 +24,9 @@ Knowing the answer from a previous run doesn't help.
 ## Playing
 
 - **Start**: the single 05:00 clock starts only on **Start** and runs across all three levels.
-- **Keyboard**: Arrows / WASD to move · Space to jump · E to use · H for a hint · N for notes · Esc to close a window.
+- **Keyboard**: Arrows / WASD to move · Space to jump · E to use · H for a hint · N for notes · F for full screen · Esc to close a window.
 - **Touch**: a floating joystick (touch anywhere on the left side and drag, 8 directions) plus **E** and **⇧** buttons. On a sideways phone they float see-through over the game so the game can use the whole screen.
+- **⛶ Full screen**: on phones, tapping Start goes full screen so the browser's address bar stops taking space (Android). On iPhone, web pages can't go full screen: use Share → Add to Home Screen and open it from there.
 - **💡 Hints**: one per level, optional, and never give the answer.
 - **📝 Notes**: every clue found, plus both fragments. The fragments are always shown in the HUD too.
 - **Time costs**: an ad hit is −5s, a fall into the 404 pit is −3s, a wrong answer is −5s (−10s at the final exit). Progress is never lost.

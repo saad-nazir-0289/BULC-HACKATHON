@@ -121,6 +121,34 @@ const KEYMAP = {
 };
 
 /* ---------- Touch joystick: floating, 8 directions, drives the same Input state ---------- */
+// Full screen: phone browsers only hide their address bar in real full screen,
+// and a page may only ask for it inside a tap or key press.
+const Fullscreen = {
+  el: document.documentElement,
+  supported() { return !!(this.el.requestFullscreen || this.el.webkitRequestFullscreen); },
+  active() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  // Opened from the Home Screen? Checked once at load: in-page full screen also matches display-mode.
+  installed: matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true,
+  enter() {
+    if (this.active() || !this.supported()) return;
+    const req = this.el.requestFullscreen || this.el.webkitRequestFullscreen;
+    try { const r = req.call(this.el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch (e) { /* refused: keep playing */ }
+  },
+  exit() { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && this.active()) { const r = f.call(document); if (r && r.catch) r.catch(() => {}); } },
+  toggle() {
+    if (this.active()) return this.exit();
+    if (this.supported()) return this.enter();
+    // iPhone: no full screen for web pages; installing to the Home Screen is the only way.
+    UI.toast('📱 For full screen: Share → Add to Home Screen, then open it from there', 'info');
+  },
+  sync() {
+    const b = $('#fsBtn'); if (!b) return;
+    b.hidden = this.installed;
+    b.textContent = this.active() ? '🗗' : '⛶';
+    b.setAttribute('aria-label', this.active() ? 'Exit full screen (F)' : 'Full screen (F)');
+  },
+};
+
 function initJoystick() {
   const zone = $('#joy');
   if (!zone) return;
@@ -631,7 +659,14 @@ function boot() {
   window.addEventListener('resize', () => { clearTimeout(drawScene.t); drawScene.t = setTimeout(drawScene, 200); });
   spawnPetals();
 
-  $('#startBtn').addEventListener('click', () => Game.start());
+  $('#startBtn').addEventListener('click', () => {
+    // On phones, go full screen with the Start tap so the address bar stops eating the game.
+    if (matchMedia('(pointer: coarse)').matches) Fullscreen.enter();
+    Game.start();
+  });
+  $('#fsBtn').addEventListener('click', () => Fullscreen.toggle());
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => Fullscreen.sync()));
+  Fullscreen.sync();
   $('#restartBtn').addEventListener('click', () => Game.restart());
   $('#hintBtn').addEventListener('click', () => Game.showHint());
   $('#notesBtn').addEventListener('click', () => Game.showNotes());
@@ -662,6 +697,7 @@ function boot() {
     if (tag === 'input' || tag === 'textarea' || Game.panelOpen || Game.state !== 'playing') return;
     if (e.key === 'h' || e.key === 'H') { Game.showHint(); return; }
     if (e.key === 'n' || e.key === 'N') { Game.showNotes(); return; }
+    if (e.key === 'f' || e.key === 'F') { Fullscreen.toggle(); return; }
     const k = KEYMAP[e.key];
     if (!k) return;
     if ((e.key === 'Enter' || e.key === ' ') && tag === 'button') return;
